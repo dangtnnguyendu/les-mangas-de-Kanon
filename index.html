@@ -70,6 +70,21 @@
     summary { cursor: pointer; color: #80deea; font-weight: 600; user-select: none; }
     #inputDrawer summary { color: #ffd54f; }
     .db-grid, .input-grid { display: grid; gap: 10px; margin-top: 10px; }
+    .sub-section {
+      display: grid;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid #2b2b2b;
+    }
+    .sub-section:first-child {
+      padding-top: 0;
+      border-top: none;
+    }
+    .section-label {
+      color: #bdbdbd;
+      font-weight: 600;
+      font-size: 12.5px;
+    }
 
     /* Khung phát video & chế độ toàn màn hình đẩy video sát mép trên, dồn toàn bộ dải đen xuống dưới */
     .video-wrapper {
@@ -178,7 +193,6 @@
       -webkit-user-select: none;
       z-index: 20;
     }
-    /* Trong toàn màn hình: mặc định đặt phụ đề ngang nằm gọn trong viền đen bên dưới để không che video */
     .video-wrapper.pseudo-fs .subtitle-overlay.mode-horizontal,
     .video-wrapper:fullscreen .subtitle-overlay.mode-horizontal,
     .video-wrapper:-webkit-full-screen .subtitle-overlay.mode-horizontal {
@@ -257,7 +271,6 @@
       -webkit-overflow-scrolling: touch;
     }
 
-    /* Khi phóng toàn màn hình: chiếm 12.5% chiều rộng bên phải */
     .video-wrapper.pseudo-fs .subtitle-overlay.mode-vertical,
     .video-wrapper:fullscreen .subtitle-overlay.mode-vertical,
     .video-wrapper:-webkit-full-screen .subtitle-overlay.mode-vertical {
@@ -310,7 +323,6 @@
     .video-wrapper:fullscreen .v-vi,
     .video-wrapper:-webkit-full-screen .v-vi { font-size: 10.5px; }
 
-    /* Dời 2 nút nổi xuống dưới thanh tiêu đề/chia sẻ YouTube (top: 56px) và tránh xa nút CC ở đáy */
     .floating-controls {
       position: absolute;
       top: 56px;
@@ -321,7 +333,6 @@
       gap: 6px;
       transition: right 0.2s;
     }
-    /* Đẩy cụm nút nổi sang trái cột phụ đề dọc mặc định để không đè lên chữ */
     .video-wrapper.has-vertical-sub .floating-controls {
       right: calc(17% + 16px);
     }
@@ -376,7 +387,7 @@
     @media (max-width: 720px) { .ai-grid { grid-template-columns: 1fr; } }
     textarea {
       width: 100%;
-      height: 135px;
+      height: 125px;
       background: #141414;
       color: #dcdcdc;
       border: 1px solid #3c3c3c;
@@ -386,6 +397,7 @@
       font-size: 12px;
       resize: vertical;
     }
+    #bulkLinksInput { height: 85px; }
     .box-header {
       display: flex;
       justify-content: space-between;
@@ -423,27 +435,41 @@
 
     <div id="status">Đang kiểm tra dữ liệu lưu trong IndexedDB...</div>
 
-    <!-- THANH NHẬP LINK YOUTUBE & BẢN CHÉP LỜI THÔ -->
+    <!-- THANH NHẬP DANH SÁCH LINK & BẢN CHÉP LỜI THÔ -->
     <details id="inputDrawer">
-      <summary>🎬 Nhập link YouTube & Bản chép lời (Thêm video lẻ / Nạp phụ đề thô)</summary>
+      <summary>🎬 Thêm link vào danh sách Random & Nạp bản chép lời thô</summary>
       <div class="input-grid">
-        <div class="row">
-          <input type="text" id="ytUrlInput" placeholder="Dán link YouTube (để trống nếu muốn nạp phụ đề thô cho video đang chọn)...">
+        <!-- 1. THÊM HÀNG LOẠT LINK YOUTUBE VÀO DANH SÁCH RANDOM -->
+        <div class="sub-section">
+          <div class="section-label">1. Thêm hàng loạt link YouTube vào danh sách Random (không cần phụ đề trước):</div>
+          <textarea id="bulkLinksInput" placeholder="Dán 1 hoặc nhiều link YouTube (mỗi dòng 1 link, hoặc dán cả đoạn text chứa nhiều link)..."></textarea>
+          <div class="row">
+            <button type="button" class="btn-purple" id="addBulkLinksBtn">➕ Thêm vào danh sách Random</button>
+            <button type="button" class="btn-gray" id="clearBulkBtn">↺ Xóa ô link</button>
+          </div>
         </div>
-        <textarea id="rawTranscriptInput" placeholder="Dán bản chép lời copy từ YouTube (0:00 Bonjour...), hoặc từ Userscripts (start|end|text), hoặc nội dung file .srt / JSON vào đây..."></textarea>
-        <div class="row">
-          <button type="button" class="btn-green" id="playSingleBtn">▶ Nạp & Phát ngay</button>
-          <button type="button" class="btn-gray" id="clearInputBtn">↺ Xóa ô nhập</button>
+
+        <!-- 2. NẠP BẢN CHÉP LỜI THÔ CHO VIDEO ĐANG CHỌN HOẶC 1 VIDEO LẺ -->
+        <div class="sub-section">
+          <div class="section-label">2. Nạp bản chép lời thô (để trống ô link bên dưới nếu nạp cho video đang chọn):</div>
+          <div class="row">
+            <input type="text" id="ytUrlInput" placeholder="Link YouTube (bỏ trống = gắn vào video đang chọn)...">
+          </div>
+          <textarea id="rawTranscriptInput" placeholder="Dán bản chép lời copy từ YouTube (0:00 Bonjour...), hoặc từ Userscripts (start|end|text), hoặc nội dung file .srt / JSON vào đây..."></textarea>
+          <div class="row">
+            <button type="button" class="btn-green" id="playSingleBtn">▶ Nạp & Phát ngay</button>
+            <button type="button" class="btn-gray" id="clearInputBtn">↺ Xóa ô nhập</button>
+          </div>
         </div>
       </div>
     </details>
 
     <!-- QUẢN LÝ KHO DỮ LIỆU DUY NHẤT (INDEXEDDB) -->
     <details id="dataManagerBox">
-      <summary>💾 Kho dữ liệu trên iPad (Nạp 1 lần / Xuất sao lưu / Khôi phục)</summary>
+      <summary>💾 Kho dữ liệu trên iPad (Nạp JSON / Xuất sao lưu / Khôi phục)</summary>
       <div class="db-grid">
         <div class="row">
-          <label>📥 <b>Nạp file dữ liệu duy nhất</b> (<code>du_lieu_tong_hop.json</code>):
+          <label>📥 <b>Nạp file dữ liệu</b> (<code>du_lieu_tong_hop.json</code>):
             <input type="file" id="unifiedFileInput" accept=".json,application/json">
           </label>
         </div>
@@ -484,7 +510,7 @@
           <button type="button" class="btn-teal" id="downloadTxtBtn">📥 Tải file .txt</button>
         </div>
       </div>
-      <textarea id="exportBox" readonly placeholder="Chọn video hoặc nạp phụ đề để tự động tạo Prompt nén gọn..."></textarea>
+      <textarea id="exportBox" readonly placeholder="Chọn video và nạp bản chép lời thô để tự động tạo Prompt nén gọn..."></textarea>
     </div>
 
     <div class="panel" style="margin-bottom:0;">
@@ -567,7 +593,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
     let isUsingYouTube = false;
     let showFr = true;
     let showVi = true;
-    let subLayout = localStorage.getItem(LAYOUT_PREF_KEY) || 'horizontal'; // 'horizontal' | 'vertical'
+    let subLayout = localStorage.getItem(LAYOUT_PREF_KEY) || 'horizontal';
     let lastSavedTime = 0;
 
     const videoWrapper = document.getElementById('videoWrapper');
@@ -668,7 +694,6 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
         if (!e.target.closest('.v-drag-handle')) return;
       }
 
-      // Chạm đúp (double-tap / double-click) để đưa phụ đề về vị trí mặc định
       const now = Date.now();
       if (now - lastTapTime < 300) {
         lastTapTime = 0;
@@ -898,7 +923,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
       dbState.videos = Object.values(videoMap);
     }
 
-    // --- TÁCH ID YOUTUBE & PHÂN TÍCH ĐA ĐỊNH DẠNG BẢN CHÉP LỜI ---
+    // --- TÁCH ID YOUTUBE (ĐƠN LẺ & HÀNG LOẠT) + PHÂN TÍCH ĐA ĐỊNH DẠNG BẢN CHÉP LỜI ---
     function extractYouTubeId(input) {
       const val = (input || '').trim();
       if (!val) return '';
@@ -912,6 +937,33 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
         if (m) return m[1];
       }
       return '';
+    }
+
+    function extractAllYouTubeIds(rawText) {
+      const text = (rawText || '').trim();
+      if (!text) return [];
+      const found = [];
+      const seen = new Set();
+
+      const urlRegex = /(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|live\/|embed\/|v\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/g;
+      let m;
+      while ((m = urlRegex.exec(text)) !== null) {
+        const id = m[1];
+        if (!seen.has(id)) {
+          seen.add(id);
+          found.push(id);
+        }
+      }
+
+      text.split(/\r?\n/).forEach(line => {
+        const clean = line.trim();
+        if (/^[a-zA-Z0-9_-]{11}$/.test(clean) && !seen.has(clean)) {
+          seen.add(clean);
+          found.push(clean);
+        }
+      });
+
+      return found;
     }
 
     function formatClockTime(sec) {
@@ -1313,7 +1365,50 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
       }).filter(Boolean).join(' ');
     }
 
-    // --- NHẬP LINK YOUTUBE & BẢN CHÉP LỜI THÔ VÀO KHO DANH SÁCH ---
+    // --- 1. THÊM HÀNG LOẠT LINK YOUTUBE VÀO DANH SÁCH RANDOM ---
+    document.getElementById('addBulkLinksBtn').addEventListener('click', async () => {
+      const rawBulk = document.getElementById('bulkLinksInput').value;
+      const ids = extractAllYouTubeIds(rawBulk);
+      if (!ids.length) {
+        alert('Không tìm thấy link hoặc ID video YouTube hợp lệ nào trong ô nhập!');
+        return;
+      }
+
+      let addedCount = 0;
+      let skippedExisting = 0;
+      let firstNewId = '';
+
+      ids.forEach(id => {
+        if (videoMap[id]) {
+          skippedExisting++;
+        } else {
+          videoMap[id] = {
+            id,
+            url: `https://www.youtube.com/watch?v=${id}`,
+            title: `Video [${id}]`,
+            raw_transcript: [],
+            transcript: []
+          };
+          addedCount++;
+          if (!firstNewId) firstNewId = id;
+        }
+      });
+
+      await saveToIDB();
+      document.getElementById('bulkLinksInput').value = '';
+
+      const shouldAutoLoad = !currentVideoId && firstNewId;
+      refreshDropdown(currentVideoId || firstNewId, Boolean(shouldAutoLoad), 0);
+
+      const rem = getAvailableIds().length;
+      statusEl.textContent = `✓ Đã thêm ${addedCount} video mới vào danh sách Random${skippedExisting ? ` (bỏ qua ${skippedExisting} video đã có)` : ''}. Tổng chưa xem: ${rem}.`;
+    });
+
+    document.getElementById('clearBulkBtn').addEventListener('click', () => {
+      document.getElementById('bulkLinksInput').value = '';
+    });
+
+    // --- 2. NHẬP BẢN CHÉP LỜI THÔ CHO VIDEO ĐANG CHỌN HOẶC 1 VIDEO LẺ ---
     document.getElementById('playSingleBtn').addEventListener('click', async () => {
       const urlVal = document.getElementById('ytUrlInput').value.trim();
       const rawSubVal = document.getElementById('rawTranscriptInput').value.trim();
@@ -1326,7 +1421,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
 
       const targetId = extractedId || currentVideoId;
       if (!targetId) {
-        alert('Hãy dán đường dẫn video YouTube vào ô nhập ở trên!');
+        alert('Chưa có video nào được chọn. Hãy dán link YouTube vào ô trên hoặc bấm Random trước!');
         return;
       }
 
@@ -1338,7 +1433,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
 
       const existing = videoMap[targetId];
       const nextUrl = urlVal || existing?.url || `https://www.youtube.com/watch?v=${targetId}`;
-      const nextTitle = existing?.title || `Video lẻ [${targetId}]`;
+      const nextTitle = existing?.title || `Video [${targetId}]`;
 
       if (parsed.length > 0) {
         const prepared = JSON.parse(JSON.stringify(parsed));
@@ -1368,6 +1463,8 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
       await setPinnedVideoId(targetId, 0);
       refreshDropdown(targetId, true, 0);
 
+      document.getElementById('rawTranscriptInput').value = '';
+      document.getElementById('ytUrlInput').value = '';
       document.getElementById('inputDrawer').open = false;
       const lineCount = (videoMap[targetId].transcript || []).length;
       statusEl.textContent = `▶ Đã nạp & phát [${targetId}] (${lineCount} dòng phụ đề).`;
@@ -1412,7 +1509,6 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
         return;
       }
 
-      // Chế độ dọc: có thanh kéo vị trí di động + danh sách câu quá khứ - hiện tại - tương lai
       subtitleOverlay.innerHTML = '';
       if (!currentTranscript.length) return;
 
@@ -1468,9 +1564,8 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
         statusEl.textContent = `✓ Đã nạp từ bộ nhớ iPad: Còn lại ${rem} video chưa xem (Đã xem: ${watchedSet.size} / Tổng: ${dbState.videos.length})${pinNote}.`;
       } else {
         document.getElementById('inputDrawer').open = true;
-        document.getElementById('dataManagerBox').open = true;
         updatePinButtonUI();
-        statusEl.textContent = 'Chưa có dữ liệu trên iPad. Hãy dán link YouTube + phụ đề ở trên hoặc nạp file du_lieu_tong_hop.json.';
+        statusEl.textContent = 'Chưa có dữ liệu trên iPad. Hãy dán danh sách link YouTube vào mục 1 ở trên để bắt đầu Random!';
       }
     });
 
@@ -1607,7 +1702,8 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
       const randomId = candidates[Math.floor(Math.random() * candidates.length)];
       videoSelect.value = randomId;
       loadSelectedVideo(randomId, 0);
-      statusEl.textContent = `🎲 Đã chọn ngẫu nhiên [${randomId}] (Còn ${available.length} video chưa xem).`;
+      const hasSub = (videoMap[randomId]?.transcript || []).length > 0;
+      statusEl.textContent = `🎲 Đã chọn ngẫu nhiên [${randomId}] (Còn ${available.length} video chưa xem)${hasSub ? '' : ' — Mở mục 🎬 ở trên để dán bản chép lời.'}`;
     });
 
     confirmWatchedBtn.addEventListener('click', async () => {
@@ -1781,7 +1877,6 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
         return;
       }
 
-      // Giữ bản sao phụ đề ASR gốc để luôn tính đúng mốc thời gian Karaoke nếu dán lại JSON sau này
       if (!videoMap[currentVideoId].raw_transcript && currentTranscript.length) {
         videoMap[currentVideoId].raw_transcript = JSON.parse(JSON.stringify(currentTranscript));
       }
@@ -1797,7 +1892,6 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
           await navigator.storage.persist();
         }
 
-        // Hỗ trợ định dạng mới (from_i, to_i, speaker) kèm mốc thời gian Karaoke từng câu hoàn chỉnh
         if (typeof parsed[0].from_i === 'number' && baseTranscript.length) {
           const maxIdx = baseTranscript.length - 1;
           const blocks = parsed.map((row, bIdx) => {
@@ -1811,14 +1905,9 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
             const splitAtStart = bIdx > 0 && parsed[bIdx - 1].to_i === fIdx;
             const splitAtEnd = bIdx < parsed.length - 1 && parsed[bIdx + 1].from_i === tIdx;
 
-            if (splitAtStart) {
-              start = (firstLine.start + firstLine.end) / 2;
-            }
-            if (splitAtEnd) {
-              end = (lastLine.start + lastLine.end) / 2;
-            }
+            if (splitAtStart) start = (firstLine.start + firstLine.end) / 2;
+            if (splitAtEnd) end = (lastLine.start + lastLine.end) / 2;
 
-            // Tạo danh sách các khoảng thời gian con từ fIdx -> tIdx để khớp câu Karaoke
             const subRanges = [];
             for (let k = fIdx; k <= tIdx; k++) {
               const origLine = baseTranscript[k];
@@ -1827,14 +1916,8 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
               const origText = (origLine.fr || origLine.text || '').trim();
               let weight = origText.length || 1;
 
-              if (k === fIdx && splitAtStart) {
-                s = start;
-                weight *= 0.5;
-              }
-              if (k === tIdx && splitAtEnd) {
-                e = end;
-                weight *= 0.5;
-              }
+              if (k === fIdx && splitAtStart) { s = start; weight *= 0.5; }
+              if (k === tIdx && splitAtEnd) { e = end; weight *= 0.5; }
               if (e < s) e = s;
               subRanges.push({ start: s, end: e, weight, text: origText });
             }
@@ -1863,7 +1946,6 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
           return;
         }
 
-        // Hỗ trợ JSON có sẵn start/end trực tiếp khi video chưa có raw_transcript
         if (!baseTranscript.length && typeof parsed[0].start === 'number') {
           const blocks = parsed.map(row => {
             const blockStart = Number(row.start) || 0;
@@ -1889,7 +1971,6 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
           return;
         }
 
-        // Giữ tương thích ngược nếu dán JSON định dạng từng dòng {"i": ...}
         const byIndex = {};
         parsed.forEach((row, idx) => {
           const key = typeof row.i === 'number' ? row.i : idx;
@@ -1924,6 +2005,36 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
         alert('Không thể lưu vào bộ nhớ iPad (hãy tắt Duyệt web riêng tư hoặc kiểm tra dung lượng máy):\n' + err.message);
       }
     });
+
+    // --- TỰ ĐỘNG CẬP NHẬT TÊN THẬT CỦA VIDEO KHI TRÌNH PHÁT YOUTUBE TẢI XONG ---
+    async function syncRealYouTubeTitle() {
+      if (!isUsingYouTube || !ytPlayer?.getVideoData || !currentVideoId) return;
+      const info = videoMap[currentVideoId];
+      if (!info) return;
+
+      const data = ytPlayer.getVideoData();
+      const realTitle = (data?.title || '').trim();
+      if (!realTitle) return;
+
+      const isPlaceholder = !info.title ||
+        info.title === `Video [${currentVideoId}]` ||
+        info.title === `Video lẻ [${currentVideoId}]` ||
+        info.title === 'Không tiêu đề';
+
+      if (isPlaceholder && info.title !== realTitle) {
+        info.title = realTitle;
+        const opt = videoSelect.querySelector(`option[value="${currentVideoId}"]`);
+        if (opt) {
+          const tr = info.transcript || [];
+          const hasVi = tr.some(line => line.vi && line.vi.trim() !== '');
+          const tag = hasVi ? '★ Song ngữ' : (tr.length ? '✓ Pháp' : '✗ Trống');
+          const pinPrefix = (currentVideoId === getPinnedVideoId()) ? '📌 ' : '';
+          opt.textContent = `${pinPrefix}[${currentVideoId}] ${realTitle} (${tag})`;
+        }
+        populateExportBox(info);
+        await saveToIDB();
+      }
+    }
 
     // --- TRÌNH PHÁT & ĐỒNG BỘ PHỤ ĐỀ KARAOKE THỜI GIAN THỰC ---
     function switchToHtml5(src, startSec = 0) {
@@ -1969,6 +2080,10 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
           rel: 0,
           cc_load_policy: 0,
           start: window.pendingStartSec || 0
+        },
+        events: {
+          onReady: () => syncRealYouTubeTitle(),
+          onStateChange: () => syncRealYouTubeTitle()
         }
       });
     };
@@ -2086,7 +2201,6 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
         }
       }
 
-      // Cập nhật phần câu bôi màu Karaoke cho cả tiếng Pháp & tiếng Việt trong lượt thoại đang chạy
       let subIdx = -1;
       if (idx !== -1) {
         const subs = currentTranscript[idx].subs || [];
