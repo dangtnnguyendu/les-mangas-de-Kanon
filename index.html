@@ -28,7 +28,7 @@
       border: 1px solid #2c2c2c;
     }
     .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    select {
+    select, input[type="text"] {
       flex: 1;
       min-width: 220px;
       padding: 10px 12px;
@@ -68,7 +68,8 @@
       font-size: 13px;
     }
     summary { cursor: pointer; color: #80deea; font-weight: 600; user-select: none; }
-    .db-grid { display: grid; gap: 10px; margin-top: 10px; }
+    #inputDrawer summary { color: #ffd54f; }
+    .db-grid, .input-grid { display: grid; gap: 10px; margin-top: 10px; }
 
     /* Khung phát video & chế độ toàn màn hình đẩy video sát mép trên, dồn toàn bộ dải đen xuống dưới */
     .video-wrapper {
@@ -144,13 +145,21 @@
       margin-bottom: 2px;
     }
 
-    /* Hiệu ứng Karaoke: Mặc định trắng, đoạn đang nói bôi vàng cho cả Pháp & Việt */
+    /* Hiệu ứng Karaoke: Mặc định trắng, câu đang nói bôi vàng đậm cho tiếng Pháp & đỏ cho tiếng Việt */
     .k-seg {
       color: #ffffff;
       transition: color 0.1s ease;
     }
-    .k-seg.active {
-      color: #ffeb3b;
+    .k-seg.active,
+    .sub-fr .k-seg.active,
+    .v-fr .k-seg.active,
+    .line-fr .k-seg.active {
+      color: #ffb300;
+    }
+    .sub-vi .k-seg.active,
+    .v-vi .k-seg.active,
+    .line-vi .k-seg.active {
+      color: #ff3b30;
     }
 
     /* --- CHẾ ĐỘ PHỤ ĐỀ 1: NẰM NGANG (NỀN ĐEN TRONG SUỐT, KÉO THẢ DI ĐỘNG TỰ DO) --- */
@@ -238,7 +247,7 @@
     }
     .v-drag-handle:active {
       cursor: grabbing;
-      color: #ffeb3b;
+      color: #ffb300;
     }
 
     .v-sub-list {
@@ -262,15 +271,15 @@
       margin-bottom: 4px;
       border-radius: 5px;
       cursor: pointer;
-      opacity: 0.72;
+      opacity: 0.75;
       border-left: 2px solid transparent;
       transition: background 0.15s, opacity 0.15s;
     }
     .v-sub-item:active { background: rgba(255, 255, 255, 0.12); }
     .v-sub-item.active {
       opacity: 1;
-      background: rgba(255, 235, 59, 0.14);
-      border-left: 2px solid rgba(255, 235, 59, 0.85);
+      background: rgba(255, 179, 0, 0.14);
+      border-left: 2px solid rgba(255, 179, 0, 0.9);
     }
     .v-time {
       display: block;
@@ -340,6 +349,7 @@
       padding: 8px;
       border: 1px solid #2c2c2c;
     }
+    .transcript-box:empty { display: none; }
     .line {
       padding: 10px;
       border-radius: 6px;
@@ -380,8 +390,15 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
       margin-bottom: 6px;
       font-weight: 600;
+    }
+    .header-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
     }
     #status { color: #4caf50; font-size: 13px; line-height: 1.4; }
   </style>
@@ -405,6 +422,21 @@
     </div>
 
     <div id="status">Đang kiểm tra dữ liệu lưu trong IndexedDB...</div>
+
+    <!-- THANH NHẬP LINK YOUTUBE & BẢN CHÉP LỜI THÔ -->
+    <details id="inputDrawer">
+      <summary>🎬 Nhập link YouTube & Bản chép lời (Thêm video lẻ / Nạp phụ đề thô)</summary>
+      <div class="input-grid">
+        <div class="row">
+          <input type="text" id="ytUrlInput" placeholder="Dán link YouTube (để trống nếu muốn nạp phụ đề thô cho video đang chọn)...">
+        </div>
+        <textarea id="rawTranscriptInput" placeholder="Dán bản chép lời copy từ YouTube (0:00 Bonjour...), hoặc từ Userscripts (start|end|text), hoặc nội dung file .srt / JSON vào đây..."></textarea>
+        <div class="row">
+          <button type="button" class="btn-green" id="playSingleBtn">▶ Nạp & Phát ngay</button>
+          <button type="button" class="btn-gray" id="clearInputBtn">↺ Xóa ô nhập</button>
+        </div>
+      </div>
+    </details>
 
     <!-- QUẢN LÝ KHO DỮ LIỆU DUY NHẤT (INDEXEDDB) -->
     <details id="dataManagerBox">
@@ -447,9 +479,12 @@
     <div class="panel" style="margin-bottom:0;">
       <div class="box-header">
         <span>1. Prompt + Phụ đề gốc (Gửi AI)</span>
-        <button type="button" class="btn-blue" id="copyRawBtn">📋 Copy trọn bộ</button>
+        <div class="header-actions">
+          <button type="button" class="btn-blue" id="copyRawBtn">📋 Copy trọn bộ</button>
+          <button type="button" class="btn-teal" id="downloadTxtBtn">📥 Tải file .txt</button>
+        </div>
       </div>
-      <textarea id="exportBox" readonly placeholder="Chọn video để tự động tạo Prompt..."></textarea>
+      <textarea id="exportBox" readonly placeholder="Chọn video hoặc nạp phụ đề để tự động tạo Prompt nén gọn..."></textarea>
     </div>
 
     <div class="panel" style="margin-bottom:0;">
@@ -466,7 +501,7 @@
 
   <script>
     const AI_PROMPT = `Bạn là chuyên gia biên tập và dịch thuật phụ đề song ngữ Pháp - Việt cho video truyện tranh hội thoại.
-Dưới đây là thông tin video (link, tiêu đề) và mảng JSON chứa bản chép lời tiếng Pháp tự động (ASR) kèm mốc thời gian.
+Dưới đây là thông tin video (link, tiêu đề) và mảng JSON rút gọn chứa chỉ số dòng ("i") cùng lời thoại tiếng Pháp tự động (ASR) ("fr").
 
 NHIỆM VỤ CỦA BẠN:
 1. Gộp câu theo từng lượt nói / suy nghĩ của nhân vật:
@@ -474,7 +509,7 @@ NHIỆM VỤ CỦA BẠN:
   - Nếu một dòng ASR bị dính lời của 2 nhân vật khác nhau (hoặc dính lời thoại và lời dẫn chuyện), hãy tách thành 2 phần tử riêng biệt và dùng chung chỉ số "from_i" / "to_i" tại điểm giao nhau.
   - Nếu một nhân vật nói hoặc độc thoại quá dài (trên 3 câu), hãy ngắt thành các đoạn ngắn tự nhiên (1-3 câu/đoạn) để dễ đọc trên màn hình.
 2. Xác định người nói ("speaker"):
-  - Ghi rõ tên nhân vật đang nói hoặc "(Suy nghĩ)" cho lời dẫn chuyện nội tâm (ví dụ: "Kento", "Kento (Suy nghĩ)", "Inamori", "Hội trưởng", "Nhạc"...).
+  - Ghi rõ tên nhân vật đang nói hoặc "(Suy nghĩ)" cho lời dẫn chuyện nội tâm (ví dụ: "Kento", "Kento (Suy nghĩ)", "Inamori", "Hội trưởng", "Nhạc"..., nếu không rõ tên có thể để trống "").
 3. Đánh bóng tiếng Pháp ("fr") & Dịch tiếng Việt ("vi"):
   - Sửa lỗi chính tả ASR, thêm dấu câu chuẩn ngữ pháp tiếng Pháp.
   - Dịch sang tiếng Việt tự nhiên, đúng xưng hô theo vai vế nhân vật. Không dùng dấu ngoặc kép (") bên trong chuỗi dịch, thay bằng « ».
@@ -492,6 +527,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
     const DB_KEY = 'unified_dataset';
     const LAYOUT_PREF_KEY = 'yt_fr_sub_layout_mode';
     const PINNED_VIDEO_KEY = 'yt_fr_pinned_video_id';
+    const PINNED_TIME_KEY = 'yt_fr_pinned_video_time';
     const SUB_POS_PREF_KEY = 'yt_fr_custom_sub_pos_v1';
 
     function loadSavedSubPos() {
@@ -514,6 +550,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
     let dbState = {
       updated_at: '',
       pinned_id: '',
+      pinned_time: 0,
       custom_sub_pos: customSubPos,
       skipped_ids: [],
       watched_ids: [],
@@ -531,6 +568,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
     let showFr = true;
     let showVi = true;
     let subLayout = localStorage.getItem(LAYOUT_PREF_KEY) || 'horizontal'; // 'horizontal' | 'vertical'
+    let lastSavedTime = 0;
 
     const videoWrapper = document.getElementById('videoWrapper');
     const html5Video = document.getElementById('html5Video');
@@ -630,7 +668,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
         if (!e.target.closest('.v-drag-handle')) return;
       }
 
-      // Chạm đúp (double-tap / double-click) để đưa phụ đề về vị trí mặc định (nằm gọn trong viền đen dưới khi toàn màn hình)
+      // Chạm đúp (double-tap / double-click) để đưa phụ đề về vị trí mặc định
       const now = Date.now();
       if (now - lastTapTime < 300) {
         lastTapTime = 0;
@@ -716,11 +754,33 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
       return localStorage.getItem(PINNED_VIDEO_KEY) || dbState.pinned_id || '';
     }
 
-    async function setPinnedVideoId(id) {
+    function getPinnedVideoTime() {
+      const localSec = Number(localStorage.getItem(PINNED_TIME_KEY));
+      if (!Number.isNaN(localSec) && localSec > 0) return localSec;
+      return Number(dbState.pinned_time) || 0;
+    }
+
+    function savePinnedTimeOnly(sec) {
+      const cleanSec = Math.max(0, Math.floor(sec || 0));
+      lastSavedTime = cleanSec;
+      dbState.pinned_time = cleanSec;
+      try {
+        localStorage.setItem(PINNED_TIME_KEY, String(cleanSec));
+      } catch {}
+    }
+
+    async function setPinnedVideoId(id, customSec = null) {
       if (id) {
         localStorage.setItem(PINNED_VIDEO_KEY, id);
+        const curSec = customSec !== null
+          ? customSec
+          : (isUsingYouTube && ytPlayer?.getCurrentTime ? ytPlayer.getCurrentTime() : html5Video.currentTime || 0);
+        savePinnedTimeOnly(curSec);
       } else {
         localStorage.removeItem(PINNED_VIDEO_KEY);
+        localStorage.removeItem(PINNED_TIME_KEY);
+        lastSavedTime = 0;
+        dbState.pinned_time = 0;
       }
       dbState.pinned_id = id || '';
       updatePinButtonUI();
@@ -757,7 +817,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
       } else {
         await setPinnedVideoId(currentVideoId);
         refreshDropdown(currentVideoId, false);
-        statusEl.textContent = `📌 Đã ghim [${currentVideoId}] — khi thoát web mở lại sẽ tự động giữ video này.`;
+        statusEl.textContent = `📌 Đã ghim [${currentVideoId}] — khi thoát web mở lại sẽ tự động giữ video và vị trí đang xem.`;
       }
     });
 
@@ -773,6 +833,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
     async function saveToIDB() {
       dbState.updated_at = new Date().toISOString();
       dbState.pinned_id = getPinnedVideoId();
+      dbState.pinned_time = getPinnedVideoTime();
       dbState.custom_sub_pos = customSubPos;
       dbState.watched_ids = [...watchedSet];
       dbState.videos = Object.values(videoMap);
@@ -801,6 +862,12 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
         localStorage.setItem(PINNED_VIDEO_KEY, resolvedPin);
       }
 
+      const resolvedTime = getPinnedVideoTime() || Number(raw?.pinned_time) || 0;
+      if (resolvedPin && resolvedTime > 0) {
+        localStorage.setItem(PINNED_TIME_KEY, String(resolvedTime));
+      }
+      lastSavedTime = resolvedTime;
+
       if (raw?.custom_sub_pos && !localStorage.getItem(SUB_POS_PREF_KEY)) {
         customSubPos = {
           horizontal: raw.custom_sub_pos.horizontal || null,
@@ -813,6 +880,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
       dbState = {
         updated_at: raw?.updated_at || '',
         pinned_id: resolvedPin,
+        pinned_time: resolvedTime,
         custom_sub_pos: customSubPos,
         skipped_ids: Array.isArray(raw?.skipped_ids) ? raw.skipped_ids : [],
         watched_ids: Array.isArray(raw?.watched_ids) ? raw.watched_ids : [],
@@ -830,7 +898,160 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
       dbState.videos = Object.values(videoMap);
     }
 
-    // --- TÁCH CÂU PHÁP & VIỆT THÀNH CÁC PHÂN ĐOẠN KARAOKE ĐỒNG BỘ ---
+    // --- TÁCH ID YOUTUBE & PHÂN TÍCH ĐA ĐỊNH DẠNG BẢN CHÉP LỜI ---
+    function extractYouTubeId(input) {
+      const val = (input || '').trim();
+      if (!val) return '';
+      if (/^[a-zA-Z0-9_-]{11}$/.test(val)) return val;
+      const patterns = [
+        /(?:v=|\/v\/|youtu\.be\/|\/embed\/|\/shorts\/|\/live\/)([a-zA-Z0-9_-]{11})/,
+        /[?&]v=([a-zA-Z0-9_-]{11})/
+      ];
+      for (const re of patterns) {
+        const m = val.match(re);
+        if (m) return m[1];
+      }
+      return '';
+    }
+
+    function formatClockTime(sec) {
+      const total = Math.max(0, Math.floor(sec));
+      const h = Math.floor(total / 3600);
+      const m = Math.floor((total % 3600) / 60);
+      const s = total % 60;
+      if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      return `${m}:${String(s).padStart(2, '0')}`;
+    }
+
+    function parseRawPastedTranscript(rawText) {
+      const text = (rawText || '').replace(/\r/g, '').trim();
+      if (!text) return [];
+
+      // 1. Định dạng JSON mảng trực tiếp
+      if (text.startsWith('[')) {
+        try {
+          const arr = JSON.parse(text);
+          if (Array.isArray(arr)) {
+            return arr.map(it => ({
+              time: it.time || formatClockTime(Number(it.start) || 0),
+              start: Number(it.start) || 0,
+              end: Number(it.end) || (Number(it.start) || 0) + 3,
+              speaker: (it.speaker || '').trim(),
+              fr: (it.fr || it.text || '').trim(),
+              vi: (it.vi || '').trim()
+            })).filter(x => x.fr);
+          }
+        } catch {}
+      }
+
+      const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+
+      // 2. Định dạng từ Userscripts / Bookmarklet: "start|end|text"
+      if (lines.length && /^\d+(\.\d+)?\|\d+(\.\d+)?\|/.test(lines[0])) {
+        return lines.map(line => {
+          const parts = line.split('|');
+          const start = Number(parts[0]) || 0;
+          const end = Number(parts[1]) || (start + 2.5);
+          const fr = parts.slice(2).join('|').trim();
+          return { time: formatClockTime(start), start, end, fr, vi: '' };
+        }).filter(x => x.fr);
+      }
+
+      // 3. Định dạng phụ đề .SRT: "00:00:01,000 --> 00:00:04,200"
+      const srtTimeRe = /^(\d{1,2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{1,2}):(\d{2}):(\d{2})[,.](\d{3})/;
+      if (lines.some(l => srtTimeRe.test(l))) {
+        const result = [];
+        let cur = null;
+        for (const line of lines) {
+          const m = line.match(srtTimeRe);
+          if (m) {
+            if (cur && cur.fr) result.push(cur);
+            const start = Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) + Number(m[4]) / 1000;
+            const end = Number(m[5]) * 3600 + Number(m[6]) * 60 + Number(m[7]) + Number(m[8]) / 1000;
+            cur = { time: formatClockTime(start), start: Number(start.toFixed(2)), end: Number(end.toFixed(2)), fr: '', vi: '' };
+          } else if (cur && !/^\d+$/.test(line)) {
+            const clean = line.replace(/<[^>]+>/g, '').trim();
+            cur.fr = cur.fr ? `${cur.fr} ${clean}` : clean;
+          }
+        }
+        if (cur && cur.fr) result.push(cur);
+        return result;
+      }
+
+      // 4. Định dạng copy trực tiếp từ "Hiển thị bản chép lời" của YouTube ("0:00" hoặc "- 00:00" hoặc "[00:00]")
+      const ytTimeRe = /^[-•*\s[\](]*(?:(\d{1,2}):)?(\d{1,2}):(\d{2})[\])\-\s]*(.*)$/;
+      const entries = [];
+      let currentEntry = null;
+
+      for (const line of lines) {
+        const m = line.match(ytTimeRe);
+        if (m) {
+          if (currentEntry) entries.push(currentEntry);
+          const h = m[1] ? Number(m[1]) : 0;
+          const min = Number(m[2]);
+          const sec = Number(m[3]);
+          const start = h * 3600 + min * 60 + sec;
+          currentEntry = {
+            time: formatClockTime(start),
+            start,
+            end: start + 4,
+            fr: (m[4] || '').trim(),
+            vi: ''
+          };
+        } else if (currentEntry) {
+          currentEntry.fr = currentEntry.fr ? `${currentEntry.fr} ${line}` : line;
+        }
+      }
+      if (currentEntry) entries.push(currentEntry);
+
+      for (let i = 0; i < entries.length; i++) {
+        if (i < entries.length - 1 && entries[i + 1].start > entries[i].start) {
+          entries[i].end = entries[i + 1].start;
+        } else {
+          entries[i].end = entries[i].start + Math.max(3, Math.ceil(entries[i].fr.length / 14));
+        }
+      }
+      return entries.filter(x => x.fr);
+    }
+
+    // --- TÁCH CÂU PHÁP & VIỆT THÀNH TỪNG CÂU HOÀN CHỈNH ĐỂ HIGHLIGHT CẢ CÂU ---
+    const SENT_ABBREV_RE = /^(?:M|Mr|Mme|Mlle|Dr|Prof|St|Ste|Mgr|Me|etc|cf|ex|vol|p|pp|fig|chap|art|al|av|bd|env|max|min|tel|tél|n°|TP|ThS|TS|BS|PGS|GS|vd|tr)\.$/i;
+
+    function isSentenceTerminator(word, nextWord) {
+      const stripped = word.replace(/[»"”')\]}]+$/g, '');
+      if (!/[.!?…]$/.test(stripped)) return false;
+
+      if (stripped.endsWith('...')) {
+        if (nextWord && /^[a-zà-ÿ]/.test(nextWord.replace(/^[«"“'(\[{]+/, ''))) return false;
+        return true;
+      }
+      if (SENT_ABBREV_RE.test(stripped)) return false;
+      if (/^[A-ZÀ-Ý]\.$/.test(stripped) && nextWord && /^[A-ZÀ-Ý]/.test(nextWord)) return false;
+      return true;
+    }
+
+    function splitTextIntoSentences(fullText) {
+      const clean = (fullText || '').trim();
+      if (!clean) return [];
+      const tokens = clean.split(/\s+/).filter(Boolean);
+      if (tokens.length <= 1) return [clean];
+
+      const sentences = [];
+      let bucket = [];
+      for (let i = 0; i < tokens.length; i++) {
+        bucket.push(tokens[i]);
+        const nextTok = i + 1 < tokens.length ? tokens[i + 1] : '';
+        if (isSentenceTerminator(tokens[i], nextTok)) {
+          sentences.push(bucket.join(' '));
+          bucket = [];
+        }
+      }
+      if (bucket.length) {
+        sentences.push(bucket.join(' '));
+      }
+      return sentences.length ? sentences : [clean];
+    }
+
     function findNearestWordBoundary(text, targetPos, minPos) {
       if (targetPos <= minPos) return minPos;
       if (targetPos >= text.length) return text.length;
@@ -873,53 +1094,134 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
       return parts;
     }
 
+    function mapVietnameseToSentenceCount(cleanVi, frSentences) {
+      const targetCount = frSentences.length;
+      if (!cleanVi) return new Array(targetCount).fill('');
+      if (targetCount <= 1) return [cleanVi];
+
+      const viSentences = splitTextIntoSentences(cleanVi);
+      if (viSentences.length === targetCount) {
+        return viSentences;
+      }
+
+      if (viSentences.length > targetCount) {
+        const totalViLen = viSentences.reduce((s, v) => s + Math.max(1, v.length), 0);
+        const totalFrLen = frSentences.reduce((s, f) => s + Math.max(1, f.length), 0);
+        const buckets = [];
+        let vIdx = 0;
+        let cumFr = 0;
+        let cumVi = 0;
+
+        for (let k = 0; k < targetCount; k++) {
+          if (k === targetCount - 1) {
+            buckets.push(viSentences.slice(vIdx).join(' '));
+            break;
+          }
+          cumFr += Math.max(1, frSentences[k].length);
+          const targetViRatio = cumFr / totalFrLen;
+          const group = [];
+          while (vIdx < viSentences.length - (targetCount - 1 - k)) {
+            group.push(viSentences[vIdx]);
+            cumVi += Math.max(1, viSentences[vIdx].length);
+            vIdx++;
+            if (cumVi / totalViLen >= targetViRatio - 0.04) break;
+          }
+          buckets.push(group.join(' '));
+        }
+        return buckets;
+      }
+
+      const viWeights = frSentences.map(s => Math.max(1, s.length));
+      return splitTextIntoExactParts(cleanVi, viWeights);
+    }
+
+    function mapSubRangesToSentences(frSentences, subRanges, blockStart, blockEnd) {
+      const n = frSentences.length;
+      if (n <= 1 || !Array.isArray(subRanges) || subRanges.length === 0) {
+        return [{ start: blockStart, end: blockEnd, text: frSentences[0] || '' }];
+      }
+
+      const m = subRanges.length;
+      const totalFrLen = frSentences.reduce((s, f) => s + Math.max(1, f.length), 0);
+      const totalSubWeight = subRanges.reduce((s, r) => s + Math.max(1, r.weight || 1), 0);
+
+      const cumSubRatios = [];
+      let runW = 0;
+      for (let j = 0; j < m; j++) {
+        runW += Math.max(1, subRanges[j].weight || 1);
+        cumSubRatios.push(runW / totalSubWeight);
+      }
+
+      const result = [];
+      let rStart = 0;
+      let cumFrLen = 0;
+
+      for (let k = 0; k < n; k++) {
+        if (k === n - 1) {
+          const sTime = rStart < m ? subRanges[rStart].start : blockStart;
+          result.push({
+            start: Number(sTime.toFixed(2)),
+            end: Number(blockEnd.toFixed(2)),
+            text: frSentences[k]
+          });
+          break;
+        }
+
+        cumFrLen += Math.max(1, frSentences[k].length);
+        const targetRatio = cumFrLen / totalFrLen;
+        const maxAllowedEnd = m - 1 - (n - 1 - k);
+
+        let bestIdx = rStart;
+        let bestDiff = Infinity;
+        for (let j = rStart; j <= maxAllowedEnd; j++) {
+          let diff = Math.abs(cumSubRatios[j] - targetRatio);
+          const tok = (subRanges[j].text || '').replace(/[»"”')\]}]+$/g, '');
+          if (/[.!?…]$/.test(tok)) {
+            diff -= 0.08;
+          }
+          if (diff < bestDiff) {
+            bestDiff = diff;
+            bestIdx = j;
+          }
+        }
+
+        const sTime = subRanges[rStart].start;
+        const eTime = subRanges[bestIdx].end;
+        result.push({
+          start: Number(sTime.toFixed(2)),
+          end: Number(eTime.toFixed(2)),
+          text: frSentences[k]
+        });
+        rStart = bestIdx + 1;
+      }
+
+      for (let k = 0; k < result.length - 1; k++) {
+        const gap = result[k + 1].start - result[k].end;
+        if (gap >= 0 && gap < 0.65) {
+          result[k].end = result[k + 1].start;
+        }
+      }
+
+      return result;
+    }
+
     function buildKaraokeSubs(frText, viText, subRanges, blockStart, blockEnd) {
       const cleanFr = (frText || '').trim();
       const cleanVi = (viText || '').trim();
       if (!cleanFr && !cleanVi) return [];
 
-      if (!Array.isArray(subRanges) || subRanges.length <= 1) {
+      const frSentences = splitTextIntoSentences(cleanFr);
+      if (frSentences.length <= 1) {
         return [{ start: blockStart, end: blockEnd, text: cleanFr, vi: cleanVi }];
       }
 
-      const weights = subRanges.map(s => Math.max(1, s.weight || 1));
-      const frRawParts = splitTextIntoExactParts(cleanFr, weights);
-      const mergedSubs = [];
+      const timedFr = mapSubRangesToSentences(frSentences, subRanges, blockStart, blockEnd);
+      const viParts = mapVietnameseToSentenceCount(cleanVi, frSentences);
 
-      for (let k = 0; k < subRanges.length; k++) {
-        const seg = subRanges[k];
-        const sliceFr = frRawParts[k] || '';
-
-        if (sliceFr || !cleanFr) {
-          mergedSubs.push({
-            start: Number(seg.start.toFixed(2)),
-            end: Number(seg.end.toFixed(2)),
-            text: sliceFr
-          });
-        } else if (mergedSubs.length > 0) {
-          mergedSubs[mergedSubs.length - 1].end = Number(seg.end.toFixed(2));
-        }
-      }
-
-      // Nối liền các khoảng hở siêu nhỏ (< 0.35s) trong cùng lượt nói để chữ vàng chạy mượt
-      for (let k = 0; k < mergedSubs.length - 1; k++) {
-        if (mergedSubs[k + 1].start - mergedSubs[k].end < 0.35 && mergedSubs[k + 1].start >= mergedSubs[k].start) {
-          mergedSubs[k].end = mergedSubs[k + 1].start;
-        }
-      }
-
-      if (!mergedSubs.length) {
-        return [{ start: blockStart, end: blockEnd, text: cleanFr, vi: cleanVi }];
-      }
-
-      // Chia đoạn tiếng Việt thành đúng số phân đoạn của tiếng Pháp để bôi vàng khớp nhịp
-      const viWeights = mergedSubs.map(s => (s.text || '').length || Math.max(0.1, s.end - s.start));
-      const viParts = splitTextIntoExactParts(cleanVi, viWeights);
-
-      return mergedSubs.map((s, idx) => ({
-        start: s.start,
-        end: s.end,
-        text: s.text,
+      return timedFr.map((seg, idx) => ({
+        start: seg.start,
+        end: seg.end,
+        text: seg.text,
         vi: viParts[idx] || ''
       }));
     }
@@ -930,22 +1232,32 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
       tr.forEach(block => {
         const fr = (block.fr || block.text || '').trim();
         const vi = (block.vi || '').trim();
-
-        // Nếu đã có subs từ bản trước nhưng chưa có trường vi cho từng đoạn nhỏ, tự bổ sung ngay
-        if (Array.isArray(block.subs) && block.subs.length > 0) {
-          const needsViSplit = vi && block.subs.every(s => s.vi === undefined);
-          if (needsViSplit) {
-            const viWeights = block.subs.map(s => (s.text || '').length || Math.max(0.1, s.end - s.start));
-            const viParts = splitTextIntoExactParts(vi, viWeights);
-            block.subs.forEach((s, idx) => { s.vi = viParts[idx] || ''; });
-          }
-          return;
-        }
+        const frSentences = splitTextIntoSentences(fr);
 
         if (!fr && !vi) {
           block.subs = [];
           return;
         }
+
+        if (Array.isArray(block.subs) && block.subs.length > 0) {
+          if (frSentences.length > 1 && block.subs.length > frSentences.length) {
+            const subRanges = block.subs.map(s => ({
+              start: Number(s.start) || block.start,
+              end: Number(s.end) || block.end,
+              weight: (s.text || '').length || 1,
+              text: s.text || ''
+            }));
+            block.subs = buildKaraokeSubs(fr, vi, subRanges, block.start, block.end);
+            return;
+          }
+          const needsViSplit = vi && block.subs.every(s => s.vi === undefined);
+          if (needsViSplit) {
+            const viParts = mapVietnameseToSentenceCount(vi, frSentences.length ? frSentences : [fr]);
+            block.subs.forEach((s, idx) => { s.vi = viParts[idx] || ''; });
+          }
+          return;
+        }
+
         if (raw.length > 0) {
           const matched = raw.filter(r => {
             const mid = (r.start + r.end) / 2;
@@ -957,17 +1269,19 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
               const e = idx === matched.length - 1 ? Math.min(block.end, r.end) : r.end;
               const origDur = Math.max(0.1, r.end - r.start);
               const ratio = Math.max(0.2, Math.min(1, (e - s) / origDur));
+              const rText = (r.fr || r.text || '').trim();
               return {
                 start: s,
                 end: e,
-                weight: ((r.fr || r.text || '').length || 1) * ratio
+                weight: (rText.length || 1) * ratio,
+                text: rText
               };
             });
             block.subs = buildKaraokeSubs(fr, vi, subRanges, block.start, block.end);
             return;
           }
         }
-        block.subs = [{ start: block.start, end: block.end, text: fr, vi }];
+        block.subs = buildKaraokeSubs(fr, vi, [], block.start, block.end);
       });
     }
 
@@ -998,6 +1312,72 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
         return `<span class="k-seg" ${scopeAttr} data-k="${k}" data-start="${seg.start}">${escapeHtml(segVi)}</span>`;
       }).filter(Boolean).join(' ');
     }
+
+    // --- NHẬP LINK YOUTUBE & BẢN CHÉP LỜI THÔ VÀO KHO DANH SÁCH ---
+    document.getElementById('playSingleBtn').addEventListener('click', async () => {
+      const urlVal = document.getElementById('ytUrlInput').value.trim();
+      const rawSubVal = document.getElementById('rawTranscriptInput').value.trim();
+
+      const extractedId = extractYouTubeId(urlVal);
+      if (urlVal && !extractedId) {
+        alert('Link YouTube chưa hợp lệ. Hãy kiểm tra lại đường dẫn video YouTube!');
+        return;
+      }
+
+      const targetId = extractedId || currentVideoId;
+      if (!targetId) {
+        alert('Hãy dán đường dẫn video YouTube vào ô nhập ở trên!');
+        return;
+      }
+
+      const parsed = parseRawPastedTranscript(rawSubVal);
+      if (rawSubVal && !parsed.length) {
+        alert('Không nhận diện được mốc thời gian trong bản chép lời. Hãy kiểm tra lại nội dung vừa dán!');
+        return;
+      }
+
+      const existing = videoMap[targetId];
+      const nextUrl = urlVal || existing?.url || `https://www.youtube.com/watch?v=${targetId}`;
+      const nextTitle = existing?.title || `Video lẻ [${targetId}]`;
+
+      if (parsed.length > 0) {
+        const prepared = JSON.parse(JSON.stringify(parsed));
+        const itemObj = {
+          id: targetId,
+          url: nextUrl,
+          title: nextTitle,
+          raw_transcript: JSON.parse(JSON.stringify(parsed)),
+          transcript: prepared
+        };
+        ensureTranscriptKaraoke(itemObj);
+        videoMap[targetId] = itemObj;
+      } else if (!existing) {
+        videoMap[targetId] = {
+          id: targetId,
+          url: nextUrl,
+          title: nextTitle,
+          raw_transcript: [],
+          transcript: []
+        };
+      } else if (urlVal) {
+        videoMap[targetId].url = nextUrl;
+      }
+
+      watchedSet.delete(targetId);
+      await saveToIDB();
+      await setPinnedVideoId(targetId, 0);
+      refreshDropdown(targetId, true, 0);
+
+      document.getElementById('inputDrawer').open = false;
+      const lineCount = (videoMap[targetId].transcript || []).length;
+      statusEl.textContent = `▶ Đã nạp & phát [${targetId}] (${lineCount} dòng phụ đề).`;
+    });
+
+    document.getElementById('clearInputBtn').addEventListener('click', () => {
+      document.getElementById('ytUrlInput').value = '';
+      document.getElementById('rawTranscriptInput').value = '';
+      statusEl.textContent = 'Đã xóa trắng nội dung trong ô nhập nhanh.';
+    });
 
     // --- CHUYỂN ĐỔI KIỂU PHỤ ĐỀ: NGANG <-> DỌC ---
     function applyLayoutMode() {
@@ -1078,14 +1458,19 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
       if (saved && Array.isArray(saved.videos) && saved.videos.length > 0) {
         hydrateState(saved);
         const pinnedId = getPinnedVideoId();
-        refreshDropdown(pinnedId, true);
-        const rem = getAvailableIds().length;
-        const pinNote = (pinnedId && currentVideoId === pinnedId) ? ` | 📌 Đang mở video ghim [${pinnedId}]` : '';
+        const availableIds = getAvailableIds();
+        const resumeSec = (pinnedId && availableIds.includes(pinnedId)) ? getPinnedVideoTime() : 0;
+        refreshDropdown(pinnedId, true, resumeSec);
+        const rem = availableIds.length;
+        const pinNote = (pinnedId && currentVideoId === pinnedId)
+          ? ` | 📌 Đang mở video ghim [${pinnedId}]${resumeSec > 0 ? ' tại ' + formatClockTime(resumeSec) : ''}`
+          : '';
         statusEl.textContent = `✓ Đã nạp từ bộ nhớ iPad: Còn lại ${rem} video chưa xem (Đã xem: ${watchedSet.size} / Tổng: ${dbState.videos.length})${pinNote}.`;
       } else {
+        document.getElementById('inputDrawer').open = true;
         document.getElementById('dataManagerBox').open = true;
         updatePinButtonUI();
-        statusEl.textContent = 'Chưa có dữ liệu trên iPad. Hãy mở mục "Kho dữ liệu" bên dưới để nạp file du_lieu_tong_hop.json 1 lần duy nhất.';
+        statusEl.textContent = 'Chưa có dữ liệu trên iPad. Hãy dán link YouTube + phụ đề ở trên hoặc nạp file du_lieu_tong_hop.json.';
       }
     });
 
@@ -1100,7 +1485,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
           hydrateState(parsed);
           await saveToIDB();
           document.getElementById('dataManagerBox').open = false;
-          refreshDropdown(getPinnedVideoId(), true);
+          refreshDropdown(getPinnedVideoId(), true, 0);
           const rem = getAvailableIds().length;
           statusEl.textContent = `✓ Đã lưu ${dbState.videos.length} video vào bộ nhớ iPad (Còn ${rem} video chưa xem).`;
         } catch (err) {
@@ -1130,7 +1515,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
       if (!confirm('Đưa toàn bộ video đã xem quay trở lại danh sách học?')) return;
       watchedSet.clear();
       await saveToIDB();
-      refreshDropdown(getPinnedVideoId(), true);
+      refreshDropdown(getPinnedVideoId(), true, 0);
       statusEl.textContent = `✓ Đã khôi phục toàn bộ ${dbState.videos.length} video vào danh sách chưa xem.`;
     });
 
@@ -1139,7 +1524,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
       await setPinnedVideoId('');
       hydrateState({});
       await saveToIDB();
-      refreshDropdown('', true);
+      refreshDropdown('', true, 0);
       statusEl.textContent = 'Đã xóa sạch dữ liệu trong bộ nhớ web.';
     });
 
@@ -1221,7 +1606,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
 
       const randomId = candidates[Math.floor(Math.random() * candidates.length)];
       videoSelect.value = randomId;
-      loadSelectedVideo(randomId);
+      loadSelectedVideo(randomId, 0);
       statusEl.textContent = `🎲 Đã chọn ngẫu nhiên [${randomId}] (Còn ${available.length} video chưa xem).`;
     });
 
@@ -1231,14 +1616,17 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
       watchedSet.add(doneId);
       if (getPinnedVideoId() === doneId) {
         localStorage.removeItem(PINNED_VIDEO_KEY);
+        localStorage.removeItem(PINNED_TIME_KEY);
         dbState.pinned_id = '';
+        dbState.pinned_time = 0;
+        lastSavedTime = 0;
       }
       await saveToIDB();
-      refreshDropdown('', true);
+      refreshDropdown('', true, 0);
       statusEl.textContent = `✓ Đã xác nhận xong [${doneId}] (Còn lại ${getAvailableIds().length} video chưa xem).`;
     });
 
-    function refreshDropdown(keepId = '', reloadPlayer = true) {
+    function refreshDropdown(keepId = '', reloadPlayer = true, startSec = 0) {
       const availableIds = getAvailableIds();
       const pinnedId = getPinnedVideoId();
       videoSelect.innerHTML = '';
@@ -1276,15 +1664,15 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
 
       if (keepId && availableIds.includes(keepId)) videoSelect.value = keepId;
       if (reloadPlayer) {
-        loadSelectedVideo(videoSelect.value);
+        loadSelectedVideo(videoSelect.value, startSec);
       } else {
         updatePinButtonUI();
       }
     }
 
-    videoSelect.addEventListener('change', () => loadSelectedVideo(videoSelect.value));
+    videoSelect.addEventListener('change', () => loadSelectedVideo(videoSelect.value, 0));
 
-    function loadSelectedVideo(id) {
+    function loadSelectedVideo(id, startSec = 0) {
       if (!id || !videoMap[id]) return;
       currentVideoId = id;
       updatePinButtonUI();
@@ -1302,36 +1690,37 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
 
       const rawUrl = item.url || '';
       if (rawUrl && !rawUrl.includes('youtube.com') && !rawUrl.includes('youtu.be')) {
-        switchToHtml5(rawUrl);
+        switchToHtml5(rawUrl, startSec);
       } else {
-        switchToYouTube(id);
+        switchToYouTube(id, startSec);
       }
     }
 
     document.getElementById('localVideoInput').addEventListener('change', e => {
       const file = e.target.files[0];
       if (!file) return;
-      switchToHtml5(URL.createObjectURL(file));
+      switchToHtml5(URL.createObjectURL(file), 0);
       statusEl.textContent = 'Đang phát file offline: ' + file.name;
     });
 
-    // --- COPY PROMPT & LƯU BẢN DỊCH AI VÀO INDEXEDDB ---
+    // --- TẠO PROMPT AI NÉN GỌN (~60% DUNG LƯỢNG), COPY, TẢI .TXT & LƯU VÀO INDEXEDDB ---
     function populateExportBox(item) {
       const url = item.url || `https://www.youtube.com/watch?v=${item.id}`;
       const sourceLines = item.raw_transcript || item.transcript || [];
+      if (!sourceLines.length) {
+        exportBox.value = '';
+        return;
+      }
       const compactLines = sourceLines.map((line, idx) => ({
         i: idx,
-        time: line.time || '',
-        start: line.start,
-        end: line.end,
-        fr: line.fr || line.text || ''
+        fr: (line.fr || line.text || '').trim()
       }));
 
       exportBox.value =
         `${AI_PROMPT}\n` +
         `Link video: ${url}\n` +
-        `Tiêu đề: ${item.title || ''}\n\n` +
-        JSON.stringify(compactLines, null, 2);
+        `Tiêu đề: ${item.title || ''}\n` +
+        JSON.stringify(compactLines);
     }
 
     document.getElementById('copyRawBtn').addEventListener('click', async () => {
@@ -1340,6 +1729,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
         await navigator.clipboard.writeText(exportBox.value);
       } catch {
         exportBox.select();
+        exportBox.setSelectionRange(0, exportBox.value.length);
         document.execCommand('copy');
       }
       const btn = document.getElementById('copyRawBtn');
@@ -1347,9 +1737,29 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
       setTimeout(() => btn.textContent = '📋 Copy trọn bộ', 1800);
     });
 
+    document.getElementById('downloadTxtBtn').addEventListener('click', () => {
+      if (!exportBox.value) {
+        alert('Chưa có dữ liệu phụ đề để tải xuống!');
+        return;
+      }
+      const blob = new Blob([exportBox.value], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `prompt_phu_de_${currentVideoId || 'youtube'}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+      const btn = document.getElementById('downloadTxtBtn');
+      btn.textContent = '✓ Đã tải!';
+      setTimeout(() => btn.textContent = '📥 Tải file .txt', 1800);
+    });
+
     document.getElementById('saveSubBtn').addEventListener('click', async () => {
-      if (!currentVideoId || !currentTranscript.length) {
-        alert('Chưa có video hoặc phụ đề gốc để cập nhật!');
+      if (!currentVideoId || !videoMap[currentVideoId]) {
+        alert('Chưa có video nào được chọn!');
         return;
       }
       let rawText = importBox.value.trim();
@@ -1372,18 +1782,23 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
       }
 
       // Giữ bản sao phụ đề ASR gốc để luôn tính đúng mốc thời gian Karaoke nếu dán lại JSON sau này
-      if (!videoMap[currentVideoId].raw_transcript) {
+      if (!videoMap[currentVideoId].raw_transcript && currentTranscript.length) {
         videoMap[currentVideoId].raw_transcript = JSON.parse(JSON.stringify(currentTranscript));
       }
-      const baseTranscript = videoMap[currentVideoId].raw_transcript;
+      const baseTranscript = videoMap[currentVideoId].raw_transcript || [];
+
+      if (!baseTranscript.length && typeof parsed[0].start !== 'number') {
+        alert('Video này chưa có phụ đề gốc kèm mốc thời gian. Hãy nạp bản chép lời thô ở thanh phía trên trước!');
+        return;
+      }
 
       try {
         if (navigator.storage && navigator.storage.persist) {
           await navigator.storage.persist();
         }
 
-        // Hỗ trợ định dạng mới (from_i, to_i, speaker) kèm mốc thời gian Karaoke từng đoạn nhỏ
-        if (typeof parsed[0].from_i === 'number') {
+        // Hỗ trợ định dạng mới (from_i, to_i, speaker) kèm mốc thời gian Karaoke từng câu hoàn chỉnh
+        if (typeof parsed[0].from_i === 'number' && baseTranscript.length) {
           const maxIdx = baseTranscript.length - 1;
           const blocks = parsed.map((row, bIdx) => {
             const fIdx = Math.max(0, Math.min(maxIdx, row.from_i));
@@ -1403,13 +1818,14 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
               end = (lastLine.start + lastLine.end) / 2;
             }
 
-            // Tạo danh sách các khoảng thời gian con từ fIdx -> tIdx để chạy màu Karaoke
+            // Tạo danh sách các khoảng thời gian con từ fIdx -> tIdx để khớp câu Karaoke
             const subRanges = [];
             for (let k = fIdx; k <= tIdx; k++) {
               const origLine = baseTranscript[k];
               let s = origLine.start;
               let e = origLine.end;
-              let weight = (origLine.fr || origLine.text || '').length || 1;
+              const origText = (origLine.fr || origLine.text || '').trim();
+              let weight = origText.length || 1;
 
               if (k === fIdx && splitAtStart) {
                 s = start;
@@ -1420,7 +1836,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
                 weight *= 0.5;
               }
               if (e < s) e = s;
-              subRanges.push({ start: s, end: e, weight });
+              subRanges.push({ start: s, end: e, weight, text: origText });
             }
 
             const frText = (row.fr || '').trim();
@@ -1442,8 +1858,34 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
           videoMap[currentVideoId].transcript = blocks;
           await saveToIDB();
           await setPinnedVideoId(currentVideoId);
-          refreshDropdown(currentVideoId, true);
+          refreshDropdown(currentVideoId, true, lastSavedTime);
           statusEl.textContent = `✓ Đã lưu & ghim ${blocks.length} lượt thoại Karaoke vào bộ nhớ iPad!`;
+          return;
+        }
+
+        // Hỗ trợ JSON có sẵn start/end trực tiếp khi video chưa có raw_transcript
+        if (!baseTranscript.length && typeof parsed[0].start === 'number') {
+          const blocks = parsed.map(row => {
+            const blockStart = Number(row.start) || 0;
+            const blockEnd = Number(row.end) || (blockStart + 3);
+            const frText = (row.fr || row.text || '').trim();
+            const viText = (row.vi || '').trim();
+            return {
+              time: row.time || formatClockTime(blockStart),
+              start: blockStart,
+              end: blockEnd,
+              speaker: (row.speaker || '').trim(),
+              fr: frText,
+              vi: viText,
+              subs: buildKaraokeSubs(frText, viText, [], blockStart, blockEnd)
+            };
+          });
+          videoMap[currentVideoId].raw_transcript = JSON.parse(JSON.stringify(blocks));
+          videoMap[currentVideoId].transcript = blocks;
+          await saveToIDB();
+          await setPinnedVideoId(currentVideoId);
+          refreshDropdown(currentVideoId, true, lastSavedTime);
+          statusEl.textContent = `✓ Đã lưu & ghim ${blocks.length} lượt thoại vào bộ nhớ iPad!`;
           return;
         }
 
@@ -1468,7 +1910,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
               speaker: (aiRow.speaker || orig.speaker || '').trim(),
               fr: frText,
               vi: viText,
-              subs: [{ start: orig.start, end: orig.end, text: frText, vi: viText }]
+              subs: buildKaraokeSubs(frText, viText, [], orig.start, orig.end)
             };
           }
           return orig;
@@ -1476,7 +1918,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
 
         await saveToIDB();
         await setPinnedVideoId(currentVideoId);
-        refreshDropdown(currentVideoId, true);
+        refreshDropdown(currentVideoId, true, lastSavedTime);
         statusEl.textContent = `✓ Đã lưu & ghim bản dịch song ngữ (${updatedCount}/${baseTranscript.length} câu) vào bộ nhớ iPad!`;
       } catch (err) {
         alert('Không thể lưu vào bộ nhớ iPad (hãy tắt Duyệt web riêng tư hoặc kiểm tra dung lượng máy):\n' + err.message);
@@ -1484,23 +1926,31 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
     });
 
     // --- TRÌNH PHÁT & ĐỒNG BỘ PHỤ ĐỀ KARAOKE THỜI GIAN THỰC ---
-    function switchToHtml5(src) {
+    function switchToHtml5(src, startSec = 0) {
       isUsingYouTube = false;
       if (ytPlayer?.stopVideo) ytPlayer.stopVideo();
       ytDiv.style.display = 'none';
       html5Video.style.display = 'block';
       html5Video.src = src;
+      if (startSec > 0) {
+        html5Video.addEventListener('loadedmetadata', function onMeta() {
+          html5Video.currentTime = startSec;
+          html5Video.removeEventListener('loadedmetadata', onMeta);
+        });
+      }
     }
 
-    function switchToYouTube(videoId) {
+    function switchToYouTube(videoId, startSec = 0) {
       isUsingYouTube = true;
       html5Video.pause();
       html5Video.style.display = 'none';
       ytDiv.style.display = 'block';
+      const cleanStart = Math.max(0, Math.floor(startSec || 0));
       if (ytPlayer?.loadVideoById) {
-        ytPlayer.loadVideoById(videoId);
+        ytPlayer.loadVideoById({ videoId, startSeconds: cleanStart });
       } else {
         window.pendingYtId = videoId;
+        window.pendingStartSec = cleanStart;
         if (!document.getElementById('yt-api-script')) {
           const tag = document.createElement('script');
           tag.id = 'yt-api-script';
@@ -1513,7 +1963,13 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
     window.onYouTubeIframeAPIReady = function () {
       ytPlayer = new YT.Player('ytPlayer', {
         videoId: window.pendingYtId || '',
-        playerVars: { playsinline: 1, fs: 0, rel: 0, cc_load_policy: 0 }
+        playerVars: {
+          playsinline: 1,
+          fs: 0,
+          rel: 0,
+          cc_load_policy: 0,
+          start: window.pendingStartSec || 0
+        }
       });
     };
 
@@ -1553,6 +2009,9 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
         html5Video.currentTime = seconds;
         html5Video.play();
       }
+      if (currentVideoId && getPinnedVideoId() === currentVideoId) {
+        savePinnedTimeOnly(seconds);
+      }
     }
 
     function updateKaraokeHighlight(blockIdx, subIdx) {
@@ -1565,10 +2024,18 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
     }
 
     function syncSubtitle(forceRender = false) {
-      if (!currentTranscript.length) return;
+      if (!currentVideoId) return;
       const currentTime = (isUsingYouTube && ytPlayer?.getCurrentTime)
         ? ytPlayer.getCurrentTime()
         : html5Video.currentTime;
+
+      if (typeof currentTime === 'number' && !Number.isNaN(currentTime)) {
+        if (getPinnedVideoId() === currentVideoId && Math.abs(currentTime - lastSavedTime) >= 3) {
+          savePinnedTimeOnly(currentTime);
+        }
+      }
+
+      if (!currentTranscript.length) return;
 
       const idx = currentTranscript.findIndex(item => currentTime >= item.start && currentTime <= item.end);
       const turnChanged = idx !== activeIndex || forceRender;
@@ -1619,7 +2086,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
         }
       }
 
-      // Cập nhật phần cụm từ bôi vàng Karaoke cho cả tiếng Pháp & tiếng Việt trong lượt thoại đang chạy
+      // Cập nhật phần câu bôi màu Karaoke cho cả tiếng Pháp & tiếng Việt trong lượt thoại đang chạy
       let subIdx = -1;
       if (idx !== -1) {
         const subs = currentTranscript[idx].subs || [];
