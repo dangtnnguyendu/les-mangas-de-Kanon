@@ -375,7 +375,7 @@
   <!-- BẢNG ĐIỀU KHIỂN CHÍNH -->
   <div class="panel">
     <div class="row">
-      <select id="videoSelect"><option value="">-- Đang khởi tạo kho Playlist mới... --</option></select>
+      <select id="videoSelect"><option value="">-- Đang khởi tạo kho Playlist... --</option></select>
       <button type="button" class="btn-unpinned" id="pinBtn" title="Ghim video đang học">📌 Ghim</button>
       <button type="button" class="btn-purple" id="randomBtn">🎲 Random</button>
       <button type="button" class="btn-green" id="confirmWatchedBtn">✓ Xác nhận đã xem</button>
@@ -393,7 +393,7 @@
 
     <!-- 1. CẤU HÌNH & ĐỒNG BỘ PLAYLIST CỐ ĐỊNH -->
     <details id="playlistDrawer">
-      <summary>🔗 Đồng bộ Danh sách phát YouTube (Tự động cập nhật video tác giả thêm mới)</summary>
+      <summary>🔗 Đồng bộ Danh sách phát YouTube (Hỗ trợ đầy đủ 700+ video)</summary>
       <div class="drawer-grid">
         <div class="row">
           <input type="text" id="playlistUrlInput" placeholder="Dán link Playlist YouTube cố định (vd: https://www.youtube.com/playlist?list=PL...)">
@@ -437,7 +437,7 @@
           <label>📥 <b>Khôi phục từ file JSON sao lưu</b>:
             <input type="file" id="importBackupInput" accept=".json,application/json">
           </label>
-          <button type="button" class="btn-red" id="wipeNewDbBtn">🗑️ Xóa sạch kho mới</button>
+          <button type="button" class="btn-red" id="wipeNewDbBtn">🗑️ Xóa sạch kho này</button>
         </div>
       </div>
     </details>
@@ -505,9 +505,9 @@ NHIỆM VỤ CỦA BẠN:
   {"from_i": 0, "to_i": 1, "speaker": "Tên nhân vật", "fr": "Đoạn tiếng Pháp hoàn chỉnh.", "vi": "Đoạn dịch tiếng Việt tương ứng."}
 ]
 
-DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬÝ:`;
+DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
 
-    // --- KHO LƯU TRỮ ĐỘC LẬP HOÀN TOÀN VỚI HỆ THỐNG CŨ ---
+    // --- KHO LƯU TRỮ ĐỘC LẬP ---
     const DB_NAME = 'YtPlaylistSyncSystem_v1';
     const STORE_NAME = 'playlistStore';
     const DB_KEY = 'state_v1';
@@ -534,7 +534,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬÝ:`;
 
     let customSubPos = loadSavedSubPos();
 
-    let appState = {
+    let dbState = {
       schema: 'yt_playlist_sync_v1',
       updated_at: '',
       playlist_url: '',
@@ -598,7 +598,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬÝ:`;
       try {
         localStorage.setItem(SUB_POS_PREF_KEY, JSON.stringify(customSubPos));
       } catch {}
-      appState.custom_sub_pos = customSubPos;
+      dbState.custom_sub_pos = customSubPos;
     }
 
     let dragState = null;
@@ -754,16 +754,16 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬÝ:`;
     }
 
     async function saveToIDB() {
-      appState.updated_at = new Date().toISOString();
-      appState.pinned_id = getPinnedVideoId();
-      appState.pinned_time = getPinnedVideoTime();
-      appState.custom_sub_pos = customSubPos;
-      appState.watched_ids = [...watchedSet];
-      appState.videos = Object.values(videoMap);
+      dbState.updated_at = new Date().toISOString();
+      dbState.pinned_id = getPinnedVideoId();
+      dbState.pinned_time = getPinnedVideoTime();
+      dbState.custom_sub_pos = customSubPos;
+      dbState.watched_ids = [...watchedSet];
+      dbState.videos = Object.values(videoMap);
       const db = await openIDB();
       return new Promise((resolve, reject) => {
         const tx = db.transaction(STORE_NAME, 'readwrite');
-        tx.objectStore(STORE_NAME).put(appState, DB_KEY);
+        tx.objectStore(STORE_NAME).put(dbState, DB_KEY);
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error);
       });
@@ -798,7 +798,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬÝ:`;
         persistSubPos();
       }
 
-      appState = {
+      dbState = {
         schema: 'yt_playlist_sync_v1',
         updated_at: raw?.updated_at || '',
         playlist_url: raw?.playlist_url || '',
@@ -812,7 +812,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬÝ:`;
         videos: []
       };
 
-      watchedSet = new Set(appState.watched_ids);
+      watchedSet = new Set(dbState.watched_ids);
       videoMap = {};
 
       const list = Array.isArray(raw?.videos) ? raw.videos : [];
@@ -821,41 +821,41 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬÝ:`;
           videoMap[item.id] = item;
         }
       });
-      appState.videos = Object.values(videoMap);
+      dbState.videos = Object.values(videoMap);
 
-      playlistUrlInput.value = appState.playlist_url || appState.playlist_id || '';
-      autoSyncChk.checked = appState.auto_sync;
+      playlistUrlInput.value = dbState.playlist_url || dbState.playlist_id || '';
+      autoSyncChk.checked = dbState.auto_sync;
       updatePlaylistMetaUI();
     }
 
     function updatePlaylistMetaUI() {
       const total = Object.keys(videoMap).length;
       const subCount = Object.values(videoMap).filter(v => Array.isArray(v.transcript) && v.transcript.length > 0).length;
-      if (!appState.playlist_id) {
+      if (!dbState.playlist_id) {
         playlistMetaInfo.textContent = 'Chưa liên kết Playlist nào. Hãy dán link Playlist YouTube cố định ở trên.';
         return;
       }
-      const syncTimeText = appState.last_synced_at
-        ? new Date(appState.last_synced_at).toLocaleString('vi-VN')
+      const syncTimeText = dbState.last_synced_at
+        ? new Date(dbState.last_synced_at).toLocaleString('vi-VN')
         : 'Chưa đồng bộ';
-      playlistMetaInfo.textContent = `Playlist ID: ${appState.playlist_id} | Lần đồng bộ cuối: ${syncTimeText} | Tổng video: ${total} (Đã lưu phụ đề: ${subCount})`;
+      playlistMetaInfo.textContent = `Playlist ID: ${dbState.playlist_id} | Lần đồng bộ cuối: ${syncTimeText} | Tổng video: ${total} (Đã lưu phụ đề: ${subCount})`;
     }
 
     // --- GHIM VIDEO ĐANG XEM ---
     function getPinnedVideoId() {
-      return localStorage.getItem(PINNED_VIDEO_KEY) || appState.pinned_id || '';
+      return localStorage.getItem(PINNED_VIDEO_KEY) || dbState.pinned_id || '';
     }
 
     function getPinnedVideoTime() {
       const localSec = Number(localStorage.getItem(PINNED_TIME_KEY));
       if (!Number.isNaN(localSec) && localSec > 0) return localSec;
-      return Number(appState.pinned_time) || 0;
+      return Number(dbState.pinned_time) || 0;
     }
 
     function savePinnedTimeOnly(sec) {
       const cleanSec = Math.max(0, Math.floor(sec || 0));
       lastSavedTime = cleanSec;
-      appState.pinned_time = cleanSec;
+      dbState.pinned_time = cleanSec;
       try {
         localStorage.setItem(PINNED_TIME_KEY, String(cleanSec));
       } catch {}
@@ -872,9 +872,9 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬÝ:`;
         localStorage.removeItem(PINNED_VIDEO_KEY);
         localStorage.removeItem(PINNED_TIME_KEY);
         lastSavedTime = 0;
-        appState.pinned_time = 0;
+        dbState.pinned_time = 0;
       }
-      appState.pinned_id = id || '';
+      dbState.pinned_id = id || '';
       updatePinButtonUI();
       if (Object.keys(videoMap).length > 0) {
         await saveToIDB();
@@ -913,7 +913,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬÝ:`;
       }
     });
 
-    // --- TÁCH PLAYLIST ID & ĐỒNG BỘ TỰ ĐỘNG KHÔNG CẦN MÁY TÍNH ---
+    // --- TÁCH PLAYLIST ID & ĐỒNG BỘ TOÀN BỘ 700+ VIDEO ---
     function extractPlaylistId(input) {
       const val = (input || '').trim();
       if (!val) return '';
@@ -971,14 +971,13 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬÝ:`;
       }
     }
 
-    // Nguồn 2: Lấy toàn bộ danh sách video (hỗ trợ >200 video) trực tiếp từ YouTube IFrame Player API
-    async function fetchPlaylistIdsViaIframe(playlistId) {
+    // Nguồn 2: Cuộn cửa sổ trượt 200 video/đợt qua YouTube IFrame API để lấy đủ 700 - 5000+ video
+    async function fetchPlaylistIdsViaIframe(playlistId, onProgress) {
       await ensureYouTubeApiLoaded();
 
       return new Promise((resolve) => {
         const collected = [];
         const seen = new Set();
-        let currentStartIndex = 0;
         let finished = false;
 
         const finish = () => {
@@ -988,51 +987,100 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬÝ:`;
           resolve(collected);
         };
 
-        const overallTimeout = setTimeout(finish, 14000);
+        const overallTimeout = setTimeout(finish, 45000);
 
-        const handlePlaylistBatch = (playerInstance) => {
-          let batch = [];
+        const waitForBatchChange = (playerInstance, prevSig, timeoutMs = 4000) => {
+          return new Promise((res) => {
+            const started = Date.now();
+            const timer = setInterval(() => {
+              if (finished) {
+                clearInterval(timer);
+                res([]);
+                return;
+              }
+              let list = [];
+              try {
+                list = playerInstance.getPlaylist() || [];
+              } catch {}
+              const sig = list.length ? `${list.length}:${list[0]}:${list[list.length - 1]}` : '';
+              if (sig && sig !== prevSig) {
+                clearInterval(timer);
+                res(list);
+                return;
+              }
+              if (Date.now() - started >= timeoutMs) {
+                clearInterval(timer);
+                res(list);
+              }
+            }, 250);
+          });
+        };
+
+        const runCrawlLoop = async (playerInstance) => {
           try {
-            batch = playerInstance.getPlaylist() || [];
+            playerInstance.mute();
           } catch {}
 
-          if (!Array.isArray(batch) || batch.length === 0) {
-            finish();
-            return;
-          }
+          let prevSig = '';
+          let batch = await waitForBatchChange(playerInstance, '', 5000);
 
-          let addedInBatch = 0;
-          batch.forEach(vid => {
-            if (typeof vid === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(vid) && !seen.has(vid)) {
-              seen.add(vid);
-              collected.push(vid);
-              addedInBatch++;
+          while (!finished && Array.isArray(batch) && batch.length > 0) {
+            let addedInBatch = 0;
+            batch.forEach(vid => {
+              if (typeof vid === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(vid) && !seen.has(vid)) {
+                seen.add(vid);
+                collected.push(vid);
+                addedInBatch++;
+              }
+            });
+
+            if (typeof onProgress === 'function') {
+              onProgress(collected.length);
             }
-          });
 
-          // Nếu playlist có trên 200 video, tự động dịch index để lấy tiếp phần còn lại
-          if (batch.length >= 200 && addedInBatch > 0 && collected.length < 1000) {
-            currentStartIndex += 199;
+            if (batch.length < 200 || addedInBatch === 0 || collected.length >= 5000) {
+              break;
+            }
+
+            prevSig = `${batch.length}:${batch[0]}:${batch[batch.length - 1]}`;
+            const nextIndex = collected.length - 1;
+
             try {
               playerInstance.cuePlaylist({
                 listType: 'playlist',
                 list: playlistId,
-                index: currentStartIndex
+                index: nextIndex
               });
-              return;
-            } catch {}
+            } catch {
+              break;
+            }
+
+            batch = await waitForBatchChange(playerInstance, prevSig, 3500);
+
+            // Dự phòng nếu cuePlaylist chưa dịch cửa sổ 200 video
+            const currentSig = batch.length ? `${batch.length}:${batch[0]}:${batch[batch.length - 1]}` : '';
+            if (currentSig === prevSig) {
+              try {
+                playerInstance.playVideoAt(nextIndex);
+                batch = await waitForBatchChange(playerInstance, prevSig, 3500);
+                playerInstance.pauseVideo();
+              } catch {
+                break;
+              }
+            }
           }
+
           finish();
         };
 
         if (ytSyncWorker && typeof ytSyncWorker.cuePlaylist === 'function') {
-          ytSyncWorker._onBatchHandler = handlePlaylistBatch;
           try {
             ytSyncWorker.cuePlaylist({
               listType: 'playlist',
               list: playlistId,
               index: 0
             });
+            runCrawlLoop(ytSyncWorker);
           } catch {
             finish();
           }
@@ -1047,18 +1095,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬÝ:`;
               controls: 0
             },
             events: {
-              onReady: (e) => {
-                setTimeout(() => handlePlaylistBatch(e.target), 600);
-              },
-              onStateChange: (e) => {
-                if (e.data === YT.PlayerState.CUED) {
-                  if (ytSyncWorker._onBatchHandler) {
-                    ytSyncWorker._onBatchHandler(e.target);
-                  } else {
-                    handlePlaylistBatch(e.target);
-                  }
-                }
-              },
+              onReady: (e) => runCrawlLoop(e.target),
               onError: () => finish()
             }
           });
@@ -1067,7 +1104,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬÝ:`;
     }
 
     async function syncFixedPlaylist(silent = false) {
-      const playlistId = appState.playlist_id;
+      const playlistId = dbState.playlist_id;
       if (!playlistId) {
         if (!silent) alert('Hãy dán link Playlist YouTube cố định và bấm "Lưu & Đồng bộ Playlist" trước!');
         return;
@@ -1079,7 +1116,9 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬÝ:`;
       try {
         const [rssItems, iframeIds] = await Promise.all([
           fetchPlaylistRssItems(playlistId),
-          fetchPlaylistIdsViaIframe(playlistId)
+          fetchPlaylistIdsViaIframe(playlistId, (count) => {
+            statusEl.textContent = `🔄 Đang đồng bộ Playlist [${playlistId}]... Đã quét được ${count} video...`;
+          })
         ]);
 
         const titleById = {};
@@ -1122,7 +1161,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬÝ:`;
           }
         });
 
-        appState.last_synced_at = nowIso;
+        dbState.last_synced_at = nowIso;
         await saveToIDB();
         updatePlaylistMetaUI();
 
@@ -1149,9 +1188,9 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬÝ:`;
         alert('Không tìm thấy mã Playlist (list=PL...) trong đường dẫn vừa dán!');
         return;
       }
-      appState.playlist_id = plId;
-      appState.playlist_url = rawUrl.includes('http') ? rawUrl : `https://www.youtube.com/playlist?list=${plId}`;
-      appState.auto_sync = autoSyncChk.checked;
+      dbState.playlist_id = plId;
+      dbState.playlist_url = rawUrl.includes('http') ? rawUrl : `https://www.youtube.com/playlist?list=${plId}`;
+      dbState.auto_sync = autoSyncChk.checked;
       await saveToIDB();
       updatePlaylistMetaUI();
       document.getElementById('playlistDrawer').open = false;
@@ -1161,7 +1200,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬÝ:`;
     document.getElementById('quickSyncBtn').addEventListener('click', () => syncFixedPlaylist(false));
 
     autoSyncChk.addEventListener('change', async () => {
-      appState.auto_sync = autoSyncChk.checked;
+      dbState.auto_sync = autoSyncChk.checked;
       await saveToIDB();
     });
 
@@ -1746,8 +1785,8 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬÝ:`;
       if (getPinnedVideoId() === doneId) {
         localStorage.removeItem(PINNED_VIDEO_KEY);
         localStorage.removeItem(PINNED_TIME_KEY);
-        appState.pinned_id = '';
-        appState.pinned_time = 0;
+        dbState.pinned_id = '';
+        dbState.pinned_time = 0;
         lastSavedTime = 0;
       }
 
@@ -1771,11 +1810,11 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬÝ:`;
     // --- XUẤT & NHẬP JSON SAO LƯU KÈM TOÀN BỘ PHỤ ĐỀ ---
     document.getElementById('exportBackupBtn').addEventListener('click', async () => {
       await saveToIDB();
-      const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json;charset=utf-8' });
+      const blob = new Blob([JSON.stringify(dbState, null, 2)], { type: 'application/json;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `sao_luu_playlist_${appState.playlist_id || 'song_ngu'}.json`;
+      a.download = `sao_luu_playlist_${dbState.playlist_id || 'song_ngu'}.json`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -1791,7 +1830,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬÝ:`;
         try {
           const parsed = JSON.parse(ev.target.result);
           if (parsed.schema !== 'yt_playlist_sync_v1' && !Array.isArray(parsed.videos)) {
-            throw new Error('File JSON không đúng định dạng sao lưu của hệ thống Playlist mới.');
+            throw new Error('File JSON không đúng định dạng sao lưu của hệ thống Playlist này.');
           }
           hydrateState(parsed);
           await saveToIDB();
@@ -1800,7 +1839,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬÝ:`;
           const availableIds = getAvailableIds();
           const resumeSec = (pinnedId && availableIds.includes(pinnedId)) ? getPinnedVideoTime() : 0;
           refreshDropdown(pinnedId, true, resumeSec);
-          statusEl.textContent = `✓ Đã khôi phục ${appState.videos.length} video từ file sao lưu (Còn chưa xem: ${availableIds.length}).`;
+          statusEl.textContent = `✓ Đã khôi phục ${dbState.videos.length} video từ file sao lưu (Còn chưa xem: ${availableIds.length}).`;
         } catch (err) {
           alert('Lỗi đọc file sao lưu: ' + err.message);
         }
@@ -1809,12 +1848,12 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬÝ:`;
     });
 
     document.getElementById('wipeNewDbBtn').addEventListener('click', async () => {
-      if (!confirm('Xóa sạch toàn bộ dữ liệu trong kho Playlist mới này?')) return;
+      if (!confirm('Xóa sạch toàn bộ dữ liệu trong kho Playlist này?')) return;
       await setPinnedVideoId('');
       hydrateState({});
       await saveToIDB();
       refreshDropdown('', true, 0);
-      statusEl.textContent = 'Đã xóa sạch dữ liệu trong kho Playlist mới.';
+      statusEl.textContent = 'Đã xóa sạch dữ liệu trong kho Playlist.';
     });
 
     function refreshDropdown(keepId = '', reloadPlayer = true, startSec = 0) {
@@ -2245,7 +2284,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬÝ:`;
       }
     }
 
-    // --- KHỞI ĐỘNG HỆ THỐNG MỚI ---
+    // --- KHỞI ĐỘNG HỆ THỐNG ---
     window.addEventListener('DOMContentLoaded', async () => {
       applyLayoutMode();
       const saved = await loadFromIDB();
@@ -2254,18 +2293,18 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬÝ:`;
       const pinnedId = getPinnedVideoId();
       const availableIds = getAvailableIds();
 
-      if (appState.videos.length > 0) {
+      if (dbState.videos.length > 0) {
         const resumeSec = (pinnedId && availableIds.includes(pinnedId)) ? getPinnedVideoTime() : 0;
         refreshDropdown(pinnedId, true, resumeSec);
-        const subSavedCount = appState.videos.filter(v => Array.isArray(v.transcript) && v.transcript.length > 0).length;
-        statusEl.textContent = `✓ Đã mở kho Playlist riêng: Còn ${availableIds.length} video chưa xem (Đã xem: ${watchedSet.size} / Tổng: ${appState.videos.length} | Đã lưu phụ đề: ${subSavedCount}).`;
+        const subSavedCount = dbState.videos.filter(v => Array.isArray(v.transcript) && v.transcript.length > 0).length;
+        statusEl.textContent = `✓ Đã mở kho Playlist: Còn ${availableIds.length} video chưa xem (Đã xem: ${watchedSet.size} / Tổng: ${dbState.videos.length} | Đã lưu phụ đề: ${subSavedCount}).`;
       } else {
         document.getElementById('playlistDrawer').open = true;
         refreshDropdown('', false, 0);
-        statusEl.textContent = 'Kho Playlist mới đang trống. Hãy dán link Playlist YouTube cố định vào mục 🔗 ở trên để bắt đầu đồng bộ.';
+        statusEl.textContent = 'Kho Playlist đang trống. Hãy dán link Playlist YouTube cố định vào mục 🔗 ở trên để bắt đầu đồng bộ.';
       }
 
-      if (appState.playlist_id && appState.auto_sync) {
+      if (dbState.playlist_id && dbState.auto_sync) {
         syncFixedPlaylist(true);
       }
     });
