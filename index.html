@@ -160,6 +160,11 @@
     .v-vi .k-seg.active,
     .line-vi .k-seg.active { color: #ff3b30; }
 
+    /* Chỉ hiện đúng câu đang chạy karaoke trên khung phụ đề ngang */
+    #subtitleBox .k-seg { display: none; }
+    #subtitleBox .k-seg.active { display: inline; }
+    .subtitle-overlay.mode-horizontal .subtitle-box.k-hidden { display: none; }
+
     /* Phụ đề ngang */
     .subtitle-overlay.mode-horizontal {
       position: absolute;
@@ -203,17 +208,6 @@
     .video-wrapper.pseudo-fs .mode-horizontal .sub-vi,
     .video-wrapper:fullscreen .mode-horizontal .sub-vi,
     .video-wrapper:-webkit-full-screen .mode-horizontal .sub-vi { font-size: 18px; }
-
-    /* Hiệu ứng cuộn xoay vòng cho phụ đề ngang: câu highlight luôn ở đầu khung, 2 ngôn ngữ thẳng hàng */
-    .subtitle-box.rolling { text-align: left; transition: opacity 0.18s ease; }
-    .subtitle-box.rolling.roll-hidden { opacity: 0; }
-    .subtitle-overlay.mode-horizontal .subtitle-box.rolling .speaker-badge { margin: 0 0 3px 0; }
-    .roll-view { overflow: hidden; position: relative; transition: height 0.3s ease; }
-    .roll-track { position: relative; transition: transform 0.34s cubic-bezier(0.22, 0.8, 0.3, 1); will-change: transform; }
-    .roll-track .k-seg { display: block; width: max-content; max-width: var(--roll-cap, 100%); margin-bottom: 2px; }
-    .roll-track .k-seg:not(.active) { opacity: 0.45; }
-    .subtitle-box.no-anim .roll-view,
-    .subtitle-box.no-anim .roll-track { transition: none !important; }
 
     /* Phụ đề dọc */
     .subtitle-overlay.mode-vertical {
@@ -497,28 +491,31 @@
   </div>
 
   <script>
-    const AI_PROMPT = `Bạn là chuyên gia biên tập và dịch thuật phụ đề song ngữ Pháp - Việt cho video hội thoại.
-Dưới đây là thông tin video (link, tiêu đề) và mảng JSON rút gọn chứa chỉ số dòng ("i") cùng lời thoại tiếng Pháp ("fr").
+    const AI_PROMPT = `Bạn là chuyên gia biên tập phụ đề chuẩn điện ảnh (Netflix/YouTube) song ngữ Pháp - Việt.
+Dưới đây là thông tin video và mảng JSON rút gọn gồm chỉ số dòng ("i"), giây bắt đầu ("s"), giây kết thúc ("e") và lời thoại tiếng Pháp thô ("fr").
+
+MỤC TIÊU CỐT LÕI:
+Mỗi phần tử JSON sẽ hiển thị độc lập trên màn hình như MỘT câu karaoke duy nhất. Tuyệt đối KHÔNG gộp nhiều câu thành đoạn văn dài gây rối mắt.
 
 NHIỆM VỤ CỦA BẠN:
-1. Gộp / tách câu theo nhịp nói của nhân vật (ưu tiên NGẮN GỌN, dễ đọc trên màn hình):
-  - Chỉ gộp các mảnh liên tiếp khi chúng cùng một nhân vật VÀ cùng thuộc một câu / một ý chưa nói xong. Hết ý là ngắt, không gộp thêm cho dài.
-  - Nếu một dòng bị dính lời của 2 nhân vật khác nhau (hoặc dính lời thoại và lời dẫn chuyện), hãy tách thành 2 phần tử riêng biệt và dùng chung chỉ số "from_i" / "to_i" tại điểm giao nhau.
-  - Độ dài mỗi phần tử tùy theo cách nhân vật đang nói:
-    • Câu thoại ngắn, hỏi đáp qua lại, cảm thán, phản ứng nhanh: giữ nguyên thành 1 phần tử ngắn (1 câu, có thể chỉ vài từ), tuyệt đối không gộp với lượt nói khác.
-    • Lời nói bình thường: mỗi phần tử 1-2 câu, khoảng 25 từ tiếng Pháp trở xuống.
-    • Độc thoại / suy nghĩ nội tâm / lời dẫn chuyện dài: bắt buộc chia nhỏ theo từng ý hoặc từng câu, mỗi phần tử tối đa 2 câu và khoảng 30 từ tiếng Pháp; không bao giờ để một phần tử chứa 3 câu trở lên.
-  - Mỗi câu kết thúc bằng một dấu chấm / chấm hỏi / chấm than rõ ràng; không nối nhiều câu bằng dấu phẩy chỉ để gộp cho dài.
-  - Cùng một nhân vật nói liên tiếp nhiều phần tử thì vẫn ghi lại "speaker" cho từng phần tử.
-2. Xác định người nói ("speaker"):
-  - Ghi rõ tên nhân vật đang nói hoặc "(Suy nghĩ)" cho lời dẫn chuyện nội tâm (nếu không rõ tên có thể để trống "").
-3. Đánh bóng tiếng Pháp ("fr") & Dịch tiếng Việt ("vi"):
-  - Sửa lỗi chính tả, thêm dấu câu chuẩn ngữ pháp tiếng Pháp.
-  - Dịch sang tiếng Việt tự nhiên, đúng ngữ cảnh. Không dùng dấu ngoặc kép (") bên trong chuỗi dịch, thay bằng « ».
+1. Chia nhịp phụ đề SIÊU GỌN theo khoảng lặng & ngữ nghĩa (1 nhịp nói = 1 phần tử JSON):
+  - Mỗi phần tử chỉ chứa ĐÚNG 1 câu ngắn hoàn chỉnh, hoặc 1 vế câu trọn nghĩa (lý tưởng từ 5 đến 14 từ tiếng Pháp, tối đa ~75 ký tự).
+  - Dựa vào mốc thời gian bắt đầu ("s") và kết thúc ("e"): nếu khoảng lặng giữa dòng sau và dòng trước từ 0.4 giây trở lên (s_sau - e_trước >= 0.4), hãy ưu tiên ngắt sang phần tử JSON mới thay vì gộp chung.
+  - Chỉ gộp 2–3 dòng "i" liên tiếp khi chúng nối sát nhau về thời gian và là các mảnh bị cắt dở của CÙNG MỘT câu ngắn. Hễ kết thúc câu (. ! ? …) hoặc hết một ý/vế dài (có dấu phẩy, từ nối mais/donc/parce que/et...) thì PHẢI ngắt sang phần tử JSON mới ngay.
+  - Nếu 1 dòng "i" bị dính lời của 2 nhân vật hoặc dính 2 câu hoàn chỉnh, hãy tách thành 2 phần tử riêng biệt và dùng chung chỉ số "from_i" / "to_i" tại điểm giao.
+  - QUY TẮC KỸ THUẬT BẮT BUỘC: Không bao giờ tách 1 chỉ số "i" đơn lẻ thành quá 2 phần tử liên tiếp (tối đa chỉ 2 phần tử được phép dùng chung cùng một số "i").
+  - Đảm bảo thứ tự chỉ số "from_i" / "to_i" tăng dần liên tục từ đầu đến cuối, không bỏ sót dòng nào.
 
-ĐỊNH DẠNG ĐẦU RA BẮT BUỘC (Chỉ trả về duy nhất 1 khối JSON hợp lệ):
+2. Xác định người nói ("speaker"):
+  - Ghi tên ngắn gọn của nhân vật đang nói hoặc "(Suy nghĩ)" cho lời nội tâm (nếu không rõ thì để chuỗi rỗng "").
+
+3. Chuẩn hóa tiếng Pháp ("fr") & Dịch tiếng Việt ("vi"):
+  - Sửa lỗi nhận diện giọng nói, thêm dấu câu chuẩn ngữ pháp tiếng Pháp.
+  - Dịch tiếng Việt súc tích, tự nhiên đúng độ dài của câu tiếng Pháp (không dịch dài dòng). Không dùng dấu ngoặc kép (") bên trong chuỗi, thay bằng « ».
+
+ĐỊNH DẠNG ĐẦU RA BẮT BUỘC (Chỉ trả về duy nhất 1 mảng JSON hợp lệ, không giải thích thêm):
 [
-  {"from_i": 0, "to_i": 1, "speaker": "Tên nhân vật", "fr": "Đoạn tiếng Pháp hoàn chỉnh.", "vi": "Đoạn dịch tiếng Việt tương ứng."}
+  {"from_i": 0, "to_i": 0, "speaker": "Tên", "fr": "Câu ngắn tiếng Pháp.", "vi": "Câu dịch tiếng Việt ngắn gọn."}
 ]
 
 DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
@@ -1946,6 +1943,8 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
       }
       const compactLines = sourceLines.map((line, idx) => ({
         i: idx,
+        s: Number((line.start || 0).toFixed(2)),
+        e: Number((line.end || 0).toFixed(2)),
         fr: (line.fr || line.text || '').trim()
       }));
 
@@ -2229,95 +2228,6 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
       document.querySelectorAll(`.k-seg[data-l-idx="${blockIdx}"][data-k="${subIdx}"]`).forEach(el => el.classList.add('active'));
     }
 
-    // --- PHỤ ĐỀ NGANG: HIỆU ỨNG CUỘN (XOAY VÒNG) THEO TỪNG CÂU KARAOKE ---
-    // Mỗi câu là một dòng khối, căn trái. Câu đang highlight luôn được cuộn lên ĐẦU khung,
-    // tiếng Pháp và tiếng Việt cùng thẳng hàng (cùng lề trái). Câu đã qua cuộn lên và biến mất.
-    const ROLL_SHOW_NEXT = 0;   // số câu kế tiếp (mờ) hiện thêm bên dưới câu đang highlight. 0 = chỉ hiện câu đang highlight
-    let rollRenderKey = '';
-    let rollActiveK = -1;
-    let rollHidden = false;
-
-    function getRollCap() {
-      return Math.max(120, Math.floor(videoWrapper.clientWidth * 0.94 - 34));
-    }
-
-    function findRollStartK(item, currentTime) {
-      const subs = Array.isArray(item.subs) ? item.subs : [];
-      if (!subs.length) return 0;
-      const hit = subs.findIndex(s => currentTime >= s.start && currentTime <= s.end);
-      if (hit !== -1) return hit;
-      let k = 0;
-      for (let i = 0; i < subs.length; i++) {
-        if (subs[i].start <= currentTime) k = i;
-      }
-      return k;
-    }
-
-    function applyRoll(k) {
-      const box = document.getElementById('subtitleBox');
-      if (!box) return;
-      rollActiveK = k;
-      box.querySelectorAll('.roll-view').forEach(view => {
-        const track = view.firstElementChild;
-        const seg = track && track.querySelector(`.k-seg[data-k="${k}"]`);
-        if (!seg) {
-          view.style.height = '0px';
-          return;
-        }
-        let bottom = seg.offsetTop + seg.offsetHeight;
-        for (let j = 1; j <= ROLL_SHOW_NEXT; j++) {
-          const nx = track.querySelector(`.k-seg[data-k="${k + j}"]`);
-          if (nx) bottom = nx.offsetTop + nx.offsetHeight;
-        }
-        track.style.transform = `translateY(${-seg.offsetTop}px)`;
-        view.style.height = `${bottom - seg.offsetTop}px`;
-      });
-    }
-
-    function setRollHidden(hidden) {
-      if (hidden === rollHidden) return;
-      rollHidden = hidden;
-      document.getElementById('subtitleBox')?.classList.toggle('roll-hidden', hidden);
-    }
-
-    function renderRollSubtitle(idx, currentTime, force = false) {
-      const box = document.getElementById('subtitleBox');
-      if (!box || idx === -1) return false;
-
-      const item = currentTranscript[idx];
-      const cap = getRollCap();
-      const key = `${idx}:${cap}:${showFr}:${showVi}`;
-      if (!force && key === rollRenderKey) return false;
-      rollRenderKey = key;
-
-      const fr = item.fr || item.text || '';
-      const vi = item.vi || '';
-      let html = '';
-      if (item.speaker) html += `<div class="speaker-badge">${escapeHtml(item.speaker)}</div>`;
-      if (showFr && fr) html += `<div class="sub-fr roll-view"><div class="roll-track">${renderKaraokeFrHtml(item)}</div></div>`;
-      if (showVi && vi) html += `<div class="sub-vi roll-view"><div class="roll-track">${renderKaraokeViHtml(item)}</div></div>`;
-
-      box.className = 'subtitle-box rolling no-anim' + (rollHidden ? ' roll-hidden' : '');
-      box.style.setProperty('--roll-cap', cap + 'px');
-      box.innerHTML = html;
-
-      // Cố định bề rộng khung theo câu dài nhất của lượt thoại để lề trái không bị nhảy
-      let maxW = 0;
-      box.querySelectorAll('.roll-track .k-seg').forEach(seg => {
-        maxW = Math.max(maxW, seg.offsetWidth);
-      });
-      box.querySelectorAll('.roll-view').forEach(view => {
-        view.style.width = (Math.ceil(maxW) + 1) + 'px';
-      });
-
-      applyRoll(findRollStartK(item, currentTime));
-      void box.offsetWidth;
-      box.classList.remove('no-anim');
-
-      if (customSubPos[getCurrentPosKey()]) clampOverlayInBounds();
-      return true;
-    }
-
     function syncSubtitle(forceRender = false) {
       if (!currentVideoId || !ytPlayer?.getCurrentTime) return;
       const currentTime = ytPlayer.getCurrentTime();
@@ -2345,9 +2255,16 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
           const box = document.getElementById('subtitleBox');
           if (box) {
             if (idx !== -1) {
-              renderRollSubtitle(idx, currentTime, true);
+              const item = currentTranscript[idx];
+              const fr = item.fr || item.text || '';
+              const vi = item.vi || '';
+              let html = '';
+              if (item.speaker) html += `<div class="speaker-badge">${escapeHtml(item.speaker)}</div>`;
+              if (showFr && fr) html += `<div class="sub-fr">${renderKaraokeFrHtml(item)}</div>`;
+              if (showVi && vi) html += `<div class="sub-vi">${renderKaraokeViHtml(item)}</div>`;
+              box.innerHTML = html;
+              if (customSubPos[getCurrentPosKey()]) clampOverlayInBounds();
             } else {
-              rollRenderKey = '';
               box.innerHTML = '';
             }
           }
@@ -2373,20 +2290,25 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
       let subIdx = -1;
       if (idx !== -1) {
         const subs = currentTranscript[idx].subs || [];
-        subIdx = subs.findIndex(s => currentTime >= s.start && currentTime <= s.end);
+        if (subs.length <= 1) {
+          subIdx = 0;
+        } else {
+          subIdx = subs.findIndex(s => currentTime >= s.start && currentTime <= s.end);
+        }
       }
 
-      // Phụ đề ngang: cuộn câu đang highlight lên đầu khung (tiếng Pháp + tiếng Việt cùng lúc)
-      let rollRerendered = false;
-      if (subLayout === 'horizontal' && idx !== -1) {
-        if (!turnChanged) rollRerendered = renderRollSubtitle(idx, currentTime);
-        if (subIdx !== -1 && subIdx !== rollActiveK) applyRoll(subIdx);
-        setRollHidden(subIdx === -1);
-      }
-
-      if (turnChanged || rollRerendered || subIdx !== activeSubIndex) {
+      if (turnChanged || subIdx !== activeSubIndex) {
         activeSubIndex = subIdx;
         updateKaraokeHighlight(idx, subIdx);
+        if (subLayout === 'horizontal') {
+          const box = document.getElementById('subtitleBox');
+          if (box) {
+            box.classList.toggle('k-hidden', idx !== -1 && subIdx === -1);
+            if (idx !== -1 && subIdx !== -1 && customSubPos[getCurrentPosKey()]) {
+              clampOverlayInBounds();
+            }
+          }
+        }
       }
     }
 
