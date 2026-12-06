@@ -491,34 +491,47 @@
   </div>
 
   <script>
-    const AI_PROMPT = `Bạn là chuyên gia biên tập phụ đề chuẩn điện ảnh (Netflix/YouTube) song ngữ Pháp - Việt.
-Dưới đây là thông tin video và mảng JSON rút gọn gồm chỉ số dòng ("i"), giây bắt đầu ("s"), giây kết thúc ("e") và lời thoại tiếng Pháp thô ("fr").
+    const AI_PROMPT = `Bạn là chuyên gia biên tập phụ đề karaoke song ngữ Pháp - Việt cho video ngắn / video hội thoại (phong cách gọn mắt, hiển thị theo nhịp thở, tối đa 1 dòng mỗi ngôn ngữ).
 
-MỤC TIÊU CỐT LÕI:
-Mỗi phần tử JSON sẽ hiển thị độc lập trên màn hình như MỘT câu karaoke duy nhất. Tuyệt đối KHÔNG gộp nhiều câu thành đoạn văn dài gây rối mắt.
+DỮ LIỆU ĐẦU VÀO:
+Danh sách các từ tiếng Pháp kèm mốc thời gian (start | end | word) [hoặc mảng JSON có mốc thời gian].
 
-NHIỆM VỤ CỦA BẠN:
-1. Chia nhịp phụ đề SIÊU GỌN theo khoảng lặng & ngữ nghĩa (1 nhịp nói = 1 phần tử JSON):
-  - Mỗi phần tử chỉ chứa ĐÚNG 1 câu ngắn hoàn chỉnh, hoặc 1 vế câu trọn nghĩa (lý tưởng từ 5 đến 14 từ tiếng Pháp, tối đa ~75 ký tự).
-  - Dựa vào mốc thời gian bắt đầu ("s") và kết thúc ("e"): nếu khoảng lặng giữa dòng sau và dòng trước từ 0.4 giây trở lên (s_sau - e_trước >= 0.4), hãy ưu tiên ngắt sang phần tử JSON mới thay vì gộp chung.
-  - Chỉ gộp 2–3 dòng "i" liên tiếp khi chúng nối sát nhau về thời gian và là các mảnh bị cắt dở của CÙNG MỘT câu ngắn. Hễ kết thúc câu (. ! ? …) hoặc hết một ý/vế dài (có dấu phẩy, từ nối mais/donc/parce que/et...) thì PHẢI ngắt sang phần tử JSON mới ngay.
-  - Nếu 1 dòng "i" bị dính lời của 2 nhân vật hoặc dính 2 câu hoàn chỉnh, hãy tách thành 2 phần tử riêng biệt và dùng chung chỉ số "from_i" / "to_i" tại điểm giao.
-  - QUY TẮC KỸ THUẬT BẮT BUỘC: Không bao giờ tách 1 chỉ số "i" đơn lẻ thành quá 2 phần tử liên tiếp (tối đa chỉ 2 phần tử được phép dùng chung cùng một số "i").
-  - Đảm bảo thứ tự chỉ số "from_i" / "to_i" tăng dần liên tục từ đầu đến cuối, không bỏ sót dòng nào.
+QUY TẮC TÁCH CỤM KARAOKE (BẮT BUỘC TUÂN THỦ):
+Thay vì gộp cả lượt nói dài, hãy chia lời thoại thành các cụm hiển thị siêu ngắn (chunks) theo thứ tự ưu tiên sau:
 
-2. Xác định người nói ("speaker"):
-  - Ghi tên ngắn gọn của nhân vật đang nói hoặc "(Suy nghĩ)" cho lời nội tâm (nếu không rõ thì để chuỗi rỗng "").
+1. Ngắt cứng theo khoảng nghỉ (Silence Gap):
+   - Tính khoảng nghỉ: gap = start(từ sau) - end(từ trước).
+   - Nếu gap >= 0.35 giây (350ms): BẮT BUỘC tách sang cụm mới, kể cả khi cùng một nhân vật đang nói tiếp.
+   - Nếu đổi người nói hoặc chuyển giữa lời thoại và lời dẫn chuyện: BẮT BUỘC tách cụm mới.
 
-3. Chuẩn hóa tiếng Pháp ("fr") & Dịch tiếng Việt ("vi"):
-  - Sửa lỗi nhận diện giọng nói, thêm dấu câu chuẩn ngữ pháp tiếng Pháp.
-  - Dịch tiếng Việt súc tích, tự nhiên đúng độ dài của câu tiếng Pháp (không dịch dài dòng). Không dùng dấu ngoặc kép (") bên trong chuỗi, thay bằng « ».
+2. Giới hạn độ dài mỗi cụm hiển thị:
+   - Mục tiêu lý tưởng: 3 đến 7 từ tiếng Pháp (tối đa 35–42 ký tự tính cả dấu cách), thời lượng hiển thị khoảng 0.8s – 2.5s.
+   - TUYỆT ĐỐI không tạo cụm vượt quá 8 từ hoặc dài quá 3.0 giây.
 
-ĐỊNH DẠNG ĐẦU RA BẮT BUỘC (Chỉ trả về duy nhất 1 mảng JSON hợp lệ, không giải thích thêm):
+3. Điểm cắt tự nhiên (khi nhân vật nói liền mạch không nghỉ):
+   - Cắt tại dấu câu (., ?, !, ,) hoặc trước liên từ/giới từ (et, mais, donc, parce que, que, qui, pour, dans...).
+   - KHÔNG cắt ngang cụm gắn liền: mạo từ + danh từ (le chat), chủ ngữ đại từ + động từ (je suis, il ne faut pas), cụm tính từ đi liền danh từ.
+
+4. Hiệu đính & Dịch song ngữ Pháp - Việt mượt mà:
+   - Sửa nhẹ lỗi nhận diện giọng nói (ASR) tiếng Pháp nếu rõ ràng sai ngữ cảnh nhưng giữ nguyên số lượng/vị trí mốc thời gian tương ứng.
+   - Tư duy theo ngữ cảnh cả câu hoàn chỉnh trước khi dịch để tránh dịch máy móc, sau đó phân bổ bản dịch tiếng Việt tương ứng với từng cụm tiếng Pháp sao cho ngắn gọn, đồng bộ nhịp đọc.
+   - Không hiển thị quá 1 dòng tiếng Việt (tối đa ~45 ký tự/cụm).
+
+ĐỊNH DẠNG ĐẦU RA (JSON):
+Trả về mảng JSON, mỗi phần tử đại diện cho đúng 1 cụm hiển thị trên màn hình:
 [
-  {"from_i": 0, "to_i": 0, "speaker": "Tên", "fr": "Câu ngắn tiếng Pháp.", "vi": "Câu dịch tiếng Việt ngắn gọn."}
-]
-
-DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
+  {
+    "chunk_id": 1,
+    "speaker": "Nhân vật A / Dẫn chuyện",
+    "start": 10.240,
+    "end": 12.100,
+    "fr": "Cụm tiếng Pháp ngắn gọn",
+    "vi": "Bản dịch tiếng Việt tương ứng",
+    "words": [
+      {"w": "Cụm", "s": 10.240, "e": 10.500}
+    ]
+  }
+];
 
     // --- KHO LƯU TRỮ ĐỘC LẬP ---
     const DB_NAME = 'YtPlaylistSyncSystem_v1';
