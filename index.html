@@ -490,10 +490,15 @@
 Dưới đây là thông tin video (link, tiêu đề) và mảng JSON rút gọn chứa chỉ số dòng ("i") cùng lời thoại tiếng Pháp ("fr").
 
 NHIỆM VỤ CỦA BẠN:
-1. Gộp câu theo từng lượt nói / suy nghĩ của nhân vật:
-  - Gộp các mảnh liên tiếp thuộc cùng một nhân vật thành một đoạn hoàn chỉnh.
+1. Gộp / tách câu theo nhịp nói của nhân vật (ưu tiên NGẮN GỌN, dễ đọc trên màn hình):
+  - Chỉ gộp các mảnh liên tiếp khi chúng cùng một nhân vật VÀ cùng thuộc một câu / một ý chưa nói xong. Hết ý là ngắt, không gộp thêm cho dài.
   - Nếu một dòng bị dính lời của 2 nhân vật khác nhau (hoặc dính lời thoại và lời dẫn chuyện), hãy tách thành 2 phần tử riêng biệt và dùng chung chỉ số "from_i" / "to_i" tại điểm giao nhau.
-  - Nếu một nhân vật nói hoặc độc thoại quá dài (trên 3 câu), hãy ngắt thành các đoạn ngắn tự nhiên (1-3 câu/đoạn) để dễ đọc trên màn hình.
+  - Độ dài mỗi phần tử tùy theo cách nhân vật đang nói:
+    • Câu thoại ngắn, hỏi đáp qua lại, cảm thán, phản ứng nhanh: giữ nguyên thành 1 phần tử ngắn (1 câu, có thể chỉ vài từ), tuyệt đối không gộp với lượt nói khác.
+    • Lời nói bình thường: mỗi phần tử 1-2 câu, khoảng 25 từ tiếng Pháp trở xuống.
+    • Độc thoại / suy nghĩ nội tâm / lời dẫn chuyện dài: bắt buộc chia nhỏ theo từng ý hoặc từng câu, mỗi phần tử tối đa 2 câu và khoảng 30 từ tiếng Pháp; không bao giờ để một phần tử chứa 3 câu trở lên.
+  - Mỗi câu kết thúc bằng một dấu chấm / chấm hỏi / chấm than rõ ràng; không nối nhiều câu bằng dấu phẩy chỉ để gộp cho dài.
+  - Cùng một nhân vật nói liên tiếp nhiều phần tử thì vẫn ghi lại "speaker" cho từng phần tử.
 2. Xác định người nói ("speaker"):
   - Ghi rõ tên nhân vật đang nói hoặc "(Suy nghĩ)" cho lời dẫn chuyện nội tâm (nếu không rõ tên có thể để trống "").
 3. Đánh bóng tiếng Pháp ("fr") & Dịch tiếng Việt ("vi"):
