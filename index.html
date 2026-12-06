@@ -2221,30 +2221,27 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
     }
 
     // --- PHỤ ĐỀ NGANG: CHỈ CHIẾU ĐÚNG CÂU KARAOKE ĐANG HIGHLIGHT ---
-    // Câu < 6 từ thì chiếu thêm 1 câu kế (hoặc câu trước nếu đang ở câu cuối), tối đa 2 câu.
-    const MIN_WORDS_SINGLE_SENTENCE = 6;
+    // Chỉ hiện câu đang được tô màu, không hiện câu trắng trước/sau.
+    // (Tùy chọn) Đặt số > 0 để câu highlight ngắn hơn số từ này thì chiếu thêm 1 câu kế (tối đa 2 câu). 0 = tắt.
+    const MIN_WORDS_SINGLE_SENTENCE = 0;
     let horizontalWindowKey = '';
 
     function countWordsOf(text) {
       return (text || '').trim().split(/\s+/).filter(Boolean).length;
     }
 
+    // Trả về khoảng câu cần chiếu, hoặc null nếu hiện không có câu nào đang highlight
     function getHorizontalWindow(item, currentTime) {
       const subs = Array.isArray(item.subs) ? item.subs : [];
-      if (subs.length <= 1) return { from: 0, to: 0 };
+      if (!subs.length) return { from: 0, to: 0 };
 
-      let a = subs.findIndex(s => currentTime >= s.start && currentTime <= s.end);
-      if (a === -1) {
-        a = 0;
-        for (let k = 0; k < subs.length; k++) {
-          if (subs[k].start <= currentTime) a = k;
-        }
-      }
+      const a = subs.findIndex(s => currentTime >= s.start && currentTime <= s.end);
+      if (a === -1) return null;
 
       let from = a;
       let to = a;
       const activeText = (subs[a].text || subs[a].vi || '').trim();
-      if (countWordsOf(activeText) < MIN_WORDS_SINGLE_SENTENCE) {
+      if (MIN_WORDS_SINGLE_SENTENCE > 0 && countWordsOf(activeText) < MIN_WORDS_SINGLE_SENTENCE) {
         if (a + 1 < subs.length) to = a + 1;
         else if (a - 1 >= 0) from = a - 1;
       }
@@ -2257,9 +2254,16 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
 
       const item = currentTranscript[idx];
       const range = getHorizontalWindow(item, currentTime);
-      const key = `${idx}:${range.from}:${range.to}:${showFr}:${showVi}`;
+      const key = range
+        ? `${idx}:${range.from}:${range.to}:${showFr}:${showVi}`
+        : `${idx}:none`;
       if (!force && key === horizontalWindowKey) return false;
       horizontalWindowKey = key;
+
+      if (!range) {
+        box.innerHTML = '';
+        return true;
+      }
 
       const fr = item.fr || item.text || '';
       const vi = item.vi || '';
