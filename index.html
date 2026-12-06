@@ -1551,7 +1551,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
       });
     }
 
-    function renderKaraokeFrHtml(item, scopeAttr = '') {
+    function renderKaraokeFrHtml(item, scopeAttr = '', range = null) {
       const fr = item.fr || item.text || '';
       if (!fr) return '';
       const subs = (Array.isArray(item.subs) && item.subs.length)
@@ -1559,13 +1559,14 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
         : [{ start: item.start, end: item.end, text: fr }];
 
       return subs.map((seg, k) => {
+        if (range && (k < range.from || k > range.to)) return '';
         const segText = seg.text !== undefined ? seg.text : (k === 0 ? fr : '');
         if (!segText) return '';
         return `<span class="k-seg" ${scopeAttr} data-k="${k}" data-start="${seg.start}">${escapeHtml(segText)}</span>`;
       }).filter(Boolean).join(' ');
     }
 
-    function renderKaraokeViHtml(item, scopeAttr = '') {
+    function renderKaraokeViHtml(item, scopeAttr = '', range = null) {
       const vi = item.vi || '';
       if (!vi) return '';
       const subs = (Array.isArray(item.subs) && item.subs.length)
@@ -1573,6 +1574,7 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
         : [{ start: item.start, end: item.end, vi }];
 
       return subs.map((seg, k) => {
+        if (range && (k < range.from || k > range.to)) return '';
         const segVi = seg.vi !== undefined ? seg.vi : (k === 0 ? vi : '');
         if (!segVi) return '';
         return `<span class="k-seg" ${scopeAttr} data-k="${k}" data-start="${seg.start}">${escapeHtml(segVi)}</span>`;
@@ -2213,6 +2215,58 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
       document.querySelectorAll(`.k-seg[data-l-idx="${blockIdx}"][data-k="${subIdx}"]`).forEach(el => el.classList.add('active'));
     }
 
+    // --- PHỤ ĐỀ NGANG: CHỈ CHIẾU ĐÚNG CÂU KARAOKE ĐANG HIGHLIGHT ---
+    // Câu < 6 từ thì chiếu thêm 1 câu kế (hoặc câu trước nếu đang ở câu cuối), tối đa 2 câu.
+    const MIN_WORDS_SINGLE_SENTENCE = 6;
+    let horizontalWindowKey = '';
+
+    function countWordsOf(text) {
+      return (text || '').trim().split(/\s+/).filter(Boolean).length;
+    }
+
+    function getHorizontalWindow(item, currentTime) {
+      const subs = Array.isArray(item.subs) ? item.subs : [];
+      if (subs.length <= 1) return { from: 0, to: 0 };
+
+      let a = subs.findIndex(s => currentTime >= s.start && currentTime <= s.end);
+      if (a === -1) {
+        a = 0;
+        for (let k = 0; k < subs.length; k++) {
+          if (subs[k].start <= currentTime) a = k;
+        }
+      }
+
+      let from = a;
+      let to = a;
+      const activeText = (subs[a].text || subs[a].vi || '').trim();
+      if (countWordsOf(activeText) < MIN_WORDS_SINGLE_SENTENCE) {
+        if (a + 1 < subs.length) to = a + 1;
+        else if (a - 1 >= 0) from = a - 1;
+      }
+      return { from, to };
+    }
+
+    function renderHorizontalWindow(idx, currentTime, force = false) {
+      const box = document.getElementById('subtitleBox');
+      if (!box || idx === -1) return false;
+
+      const item = currentTranscript[idx];
+      const range = getHorizontalWindow(item, currentTime);
+      const key = `${idx}:${range.from}:${range.to}:${showFr}:${showVi}`;
+      if (!force && key === horizontalWindowKey) return false;
+      horizontalWindowKey = key;
+
+      const fr = item.fr || item.text || '';
+      const vi = item.vi || '';
+      let html = '';
+      if (item.speaker) html += `<div class="speaker-badge">${escapeHtml(item.speaker)}</div>`;
+      if (showFr && fr) html += `<div class="sub-fr">${renderKaraokeFrHtml(item, '', range)}</div>`;
+      if (showVi && vi) html += `<div class="sub-vi">${renderKaraokeViHtml(item, '', range)}</div>`;
+      box.innerHTML = html;
+      if (customSubPos[getCurrentPosKey()]) clampOverlayInBounds();
+      return true;
+    }
+
     function syncSubtitle(forceRender = false) {
       if (!currentVideoId || !ytPlayer?.getCurrentTime) return;
       const currentTime = ytPlayer.getCurrentTime();
@@ -2228,16 +2282,6 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
       const idx = currentTranscript.findIndex(item => currentTime >= item.start && currentTime <= item.end);
       const turnChanged = idx !== activeIndex || forceRender;
 
-      let subIdx = -1;
-      let activeSubs = [];
-      if (idx !== -1) {
-        const item = currentTranscript[idx];
-        activeSubs = (Array.isArray(item.subs) && item.subs.length)
-          ? item.subs
-          : [{ start: item.start, end: item.end, text: item.fr || item.text || '', vi: item.vi || '' }];
-        subIdx = activeSubs.findIndex(s => currentTime >= s.start && currentTime <= s.end);
-      }
-
       if (turnChanged) {
         if (activeIndex !== -1) {
           document.getElementById('line-' + activeIndex)?.classList.remove('active');
@@ -2246,7 +2290,17 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
         activeIndex = idx;
         activeSubIndex = -1;
 
-        if (subLayout !== 'horizontal' && idx !== -1) {
+        if (subLayout === 'horizontal') {
+          const box = document.getElementById('subtitleBox');
+          if (box) {
+            if (idx !== -1) {
+              renderHorizontalWindow(idx, currentTime, true);
+            } else {
+              horizontalWindowKey = '';
+              box.innerHTML = '';
+            }
+          }
+        } else if (idx !== -1) {
           const activeVSub = document.getElementById('vsub-' + idx);
           const vSubList = document.getElementById('vSubList');
           if (activeVSub && vSubList) {
@@ -2265,29 +2319,19 @@ DỮ LIỆU VIDEO VÀ PHỤ ĐỀ THÔ CẦN XỬ LÝ:`;
         }
       }
 
-      if (turnChanged || subIdx !== activeSubIndex) {
+      let subIdx = -1;
+      if (idx !== -1) {
+        const subs = currentTranscript[idx].subs || [];
+        subIdx = subs.findIndex(s => currentTime >= s.start && currentTime <= s.end);
+      }
+
+      // Phụ đề ngang: đổi cửa sổ câu hiển thị khi karaoke chuyển sang câu khác trong cùng lượt thoại
+      const windowRerendered = (subLayout === 'horizontal' && idx !== -1 && !turnChanged)
+        ? renderHorizontalWindow(idx, currentTime)
+        : false;
+
+      if (turnChanged || windowRerendered || subIdx !== activeSubIndex) {
         activeSubIndex = subIdx;
-
-        if (subLayout === 'horizontal') {
-          const box = document.getElementById('subtitleBox');
-          if (box) {
-            if (idx !== -1 && subIdx !== -1) {
-              const item = currentTranscript[idx];
-              const seg = activeSubs[subIdx];
-              const fr = seg.text !== undefined ? seg.text : (subIdx === 0 ? (item.fr || item.text || '') : '');
-              const vi = seg.vi !== undefined ? seg.vi : (subIdx === 0 ? (item.vi || '') : '');
-              let html = '';
-              if (item.speaker) html += `<div class="speaker-badge">${escapeHtml(item.speaker)}</div>`;
-              if (showFr && fr) html += `<div class="sub-fr"><span class="k-seg active" data-k="${subIdx}" data-start="${seg.start}">${escapeHtml(fr)}</span></div>`;
-              if (showVi && vi) html += `<div class="sub-vi"><span class="k-seg active" data-k="${subIdx}" data-start="${seg.start}">${escapeHtml(vi)}</span></div>`;
-              box.innerHTML = html;
-              if (customSubPos[getCurrentPosKey()]) clampOverlayInBounds();
-            } else {
-              box.innerHTML = '';
-            }
-          }
-        }
-
         updateKaraokeHighlight(idx, subIdx);
       }
     }
